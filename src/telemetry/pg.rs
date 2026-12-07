@@ -4,7 +4,6 @@ use std::path::Path;
 use std::{io::Write, pin::pin};
 use tokio::{sync::mpsc::UnboundedReceiver, task::JoinHandle};
 
-use crate::server::logging::EventLogData;
 use crate::{
     cli::PgSslMode,
     server::{HttpLogData, LogOption},
@@ -159,104 +158,6 @@ pub fn spawn_http_events_task(
                                 version_buffer.clear();
                                 user_agent_buffer.clear();
                                 query_buffer.clear();
-
-                                if let Err(e) = copy_result {
-                                    log::error!("Error writing to PostgreSQL: {e}");
-                                    break 'write;
-                                }
-                            }
-
-                            let copy_in_finish_res = copy_in_writer.finish().await;
-                            if let Err(e) = copy_in_finish_res {
-                                log::error!("Error writing to PostgreSQL: {e}");
-                                continue 'recv;
-                            }
-                        }
-                        Err(e) => {
-                            log::error!(target: "telemetry", "Error writing to the database: {e}")
-                        }
-                    }
-                }
-            }
-        }
-    })
-}
-
-pub fn spawn_events_task(
-    mut event_rx: UnboundedReceiver<(chrono::DateTime<Local>, EventLogData)>,
-    pool: Pool,
-    namespace: &'static str,
-    version: Option<&'static str>,
-    shutdown_signal: &'static ShutdownSignal,
-) -> JoinHandle<()> {
-    tokio::task::spawn(async move {
-        let types = &[
-            PgType::TEXT,        // Namespace
-            PgType::TEXT,        // Version
-            PgType::TEXT,        // Target
-            PgType::TIMESTAMPTZ, // Timestamp
-            PgType::UUID,        // Event_Id
-            PgType::UUID,        // Parent_Event_Id
-            PgType::TEXT,        // Level
-            PgType::TEXT,        // Event Type
-            PgType::TEXT,        // Message
-            PgType::JSONB,       // Body
-        ];
-        let mut logs_buffer = Vec::with_capacity(100);
-
-        'recv: loop {
-            tokio::select! {
-                    _ = shutdown_signal.wait() => break 'recv,
-                    received = event_rx.recv_many(&mut logs_buffer, 100)  => {
-                        if received == 0 {
-                            break 'recv;
-                        }
-                    let connection = match pool.get().await {
-                        Ok(conn) => conn,
-                        Err(e) => {
-                            log::error!("Unable to acquire postgresql connection: {e}");
-                            continue 'recv;
-                        }
-                    };
-                    let copy_sink_res = connection
-                        .copy_in::<_, bytes::Bytes>(
-                            "COPY faucet_log_events FROM STDIN WITH (FORMAT binary)",
-                        )
-                        .await;
-
-                    match copy_sink_res {
-                        Ok(copy_sink) => {
-                            let copy_in_writer =
-                                tokio_postgres::binary_copy::BinaryCopyInWriter::new(copy_sink, types);
-
-                            let mut copy_in_writer = pin!(copy_in_writer);
-
-                            log::debug!("Writing {} log events to the database", logs_buffer.len());
-
-                            'write: for (timestamp, event) in logs_buffer.drain(..) {
-                                let target = &event.target;
-                                let event_id = &event.event_id;
-                                let parent_event_id = &event.parent_event_id;
-                                let event_type = &event.event_type;
-                                let message = &event.message;
-                                let body = &event.body;
-                                let level = &event.level.as_str();
-
-                                let copy_result = copy_in_writer
-                                    .as_mut()
-                                    .write(&[
-                                        &namespace,
-                                        &version,
-                                        target,
-                                        &timestamp,
-                                        event_id,
-                                        parent_event_id,
-                                        level,
-                                        event_type,
-                                        message,
-                                        body,
-                                    ])
-                                    .await;
 
                                 if let Err(e) = copy_result {
                                     log::error!("Error writing to PostgreSQL: {e}");

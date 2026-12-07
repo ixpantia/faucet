@@ -2,9 +2,7 @@ use super::{pool::ExtractSocketAddr, Client, ExclusiveBody};
 use crate::{
     error::{BadRequestReason, FaucetError, FaucetResult},
     global_conn::{add_connection, remove_connection},
-    server::logging::{EventLogData, FaucetTracingLevel},
     shutdown::ShutdownSignal,
-    telemetry::send_log_event,
 };
 use base64::Engine;
 use bytes::Bytes;
@@ -16,7 +14,6 @@ use hyper::{
     HeaderMap, Request, Response, StatusCode, Uri,
 };
 use hyper_util::rt::TokioIo;
-use serde_json::json;
 use sha1::{Digest, Sha1};
 use std::{
     collections::HashMap, future::Future, net::SocketAddr, str::FromStr, sync::LazyLock,
@@ -198,15 +195,6 @@ async fn connect_to_worker(
     *request.headers_mut() = upgrade_info.headers;
     let (shiny_ws, _) =
         tokio_tungstenite::connect_async_with_config(request, Some(*config), false).await?;
-    send_log_event(EventLogData {
-        target: "faucet".into(),
-        event_id: session_id,
-        parent_event_id: None,
-        level: FaucetTracingLevel::Info,
-        event_type: "websocket_connection".into(),
-        message: "Established new WebSocket connection to shiny".to_string(),
-        body: None,
-    });
     Ok(shiny_ws.split())
 }
 
@@ -229,18 +217,7 @@ async fn connect_or_retrieve(
             // This means that the connection has already been initialized
             // in the past
             match SHINY_CONNECTION_CACHE.attempt_take(session_id).await {
-                Ok(con) => {
-                    send_log_event(EventLogData {
-                        target: "faucet".into(),
-                        event_id: Uuid::new_v4(),
-                        parent_event_id: Some(session_id),
-                        event_type: "websocket_connection".into(),
-                        level: FaucetTracingLevel::Info,
-                        message: "Client successfully reconnected".to_string(),
-                        body: Some(json!({"attempts": attempt})),
-                    });
-                    Ok(con)
-                }
+                Ok(con) => Ok(con),
                 Err(e) => FaucetResult::Err(e),
             }
         }
@@ -372,30 +349,12 @@ async fn server_upgraded_io(
         disconnect_source = connection => {
             match disconnect_source {
                 DisconnectionSource::ClientUnexpected => {
-                    send_log_event(EventLogData {
-                        target: "faucet".into(),
-                        event_id: Uuid::new_v4(),
-                        parent_event_id: Some(session_id),
-                        event_type: "websocket_connection".into(),
-                        level: FaucetTracingLevel::Info,
-                        message: "Session ended by client.".to_string(),
-                        body: None,
-                    });
                     log::debug!("Client connection closed for session {session_id}.")
                 },
                 DisconnectionSource::ClientExpected => {
                     // If this happens that means that the client ended the session, gracefully.
                     // We should not save for reconnection
                     SHINY_CONNECTION_CACHE.remove_session(session_id).await;
-                    send_log_event(EventLogData {
-                        target: "faucet".into(),
-                        event_id: Uuid::new_v4(),
-                        parent_event_id: Some(session_id),
-                        event_type: "websocket_connection".into(),
-                        level: FaucetTracingLevel::Info,
-                        message: "Shiny session ended by Client, gracefully.".to_string(),
-                        body: None,
-                    });
                     log::debug!("Shiny connection closed for session {session_id}.");
                     return Ok(());
                 }
@@ -403,15 +362,6 @@ async fn server_upgraded_io(
                     // If this happens that means shiny ended the session, immediately
                     // remove the session from the cache
                     SHINY_CONNECTION_CACHE.remove_session(session_id).await;
-                    send_log_event(EventLogData {
-                        target: "faucet".into(),
-                        event_id: Uuid::new_v4(),
-                        parent_event_id: Some(session_id),
-                        event_type: "websocket_connection".into(),
-                        level: FaucetTracingLevel::Info,
-                        message: "Shiny session ended by Shiny.".to_string(),
-                        body: None,
-                    });
                     log::debug!("Shiny connection closed for session {session_id}.");
                     return Ok(());
                 }

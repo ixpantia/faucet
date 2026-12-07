@@ -19,7 +19,6 @@ Welcome to faucet, your high-performance solution for deploying Plumber APIs and
 - **Replicas:** Scale Plumber APIs and Shiny Applications effortlessly with multiple replicas.
 - **Simplified Deployment:** faucet streamlines the deployment process for quick setup.
 - **Asynchronous & Concurrent:** Utilizes asynchronous and concurrent processing for resource efficiency and responsive request handling.
-- **Structured Event Tracing:** Gain deep insights into your Shiny applications with detailed, machine-readable logs stored directly in your database.
 
 
 ## Installation

@@ -2,12 +2,8 @@ use crate::{
     error::{FaucetError, FaucetResult},
     leak,
     networking::get_available_socket,
-    server::{
-        logging::{parse_faucet_event, FaucetEventResult},
-        FaucetServerConfig,
-    },
+    server::FaucetServerConfig,
     shutdown::ShutdownSignal,
-    telemetry::send_log_event,
 };
 use std::{
     ffi::OsStr,
@@ -56,15 +52,7 @@ fn log_stdio(mut child: Child, target: &'static str) -> FaucetResult<Child> {
     tokio::spawn(async move {
         while let Some(line) = stderr.next().await {
             if let Ok(line) = line {
-                match parse_faucet_event(&line) {
-                    FaucetEventResult::Output(line) => log::warn!(target: target, "{line}"),
-                    FaucetEventResult::Event(e) => {
-                        send_log_event(e);
-                    }
-                    FaucetEventResult::EventError(e) => {
-                        log::error!(target: target, "{e:?}")
-                    }
-                }
+                log::warn!(target: target, "{line}");
             }
         }
     });

@@ -39,6 +39,9 @@ SELECT create_hypertable('faucet_http_events', by_range('time'));
 ```
 This step is specific to TimescaleDB and enhances its capabilities for handling large volumes of time-series data.
 
+
+> **Upgrading from an older version:** Previous versions also wrote structured application events to `faucet_log_events`. That table is no longer used and can be dropped.
+
 ## Enabling and Configuring Telemetry
 
 Telemetry in Faucet is disabled by default. To enable it, you must provide a PostgreSQL connection string. Configuration can be done via command-line options or environment variables.
@@ -67,14 +70,21 @@ For more details on these options, refer to the [Command-Line Options](./options
 
 ## Data Collected
 
-Faucet's telemetry system is designed to capture information relevant to the operational aspects of the server and the applications it manages. While the exact schema and data points may evolve, the general categories of data collected include:
+Faucet's telemetry system records one row per HTTP request handled by the server. The `faucet_http_events` table contains:
 
-*   **Request/Response Metrics:** Information about incoming HTTP requests and the responses generated, such as request paths, response status codes, and latencies.
-*   **Worker Performance:** Data related to the behavior of individual worker processes, potentially including processing times and error rates.
-*   **Load Balancing Events:** Information about how requests are distributed if load balancing strategies are in use.
-*   **Instance Information:** Details such as the configured namespace and version, to help contextualize the data.
+*   `request_uuid`: Unique ID for the request.
+*   `namespace` and `version`: Telemetry namespace and configured application version.
+*   `target`: Worker target that handled the request.
+*   `worker_route` and `worker_id`: Route and worker process that served the request.
+*   `ip_addr`: Client IP address, determined by the `--ip-from` setting.
+*   `method`, `path`, and `query_params`: Request method and URL components.
+*   `http_version`: HTTP protocol version.
+*   `status`: Response status code.
+*   `user_agent`: Client `User-Agent` header, when present.
+*   `elapsed`: Request duration in milliseconds.
+*   `time`: Timestamp when the request completed.
 
-The data is structured to be stored in a PostgreSQL database, allowing for SQL-based querying and integration with various analytics and visualization tools.
+No application-level structured events are stored.
 
 ## Utilizing Telemetry Data
 

@@ -39,6 +39,9 @@ SELECT create_hypertable('faucet_http_events', by_range('time'));
 ```
 Este paso es específico para TimescaleDB y mejora sus capacidades para manejar grandes volúmenes de datos de series temporales.
 
+
+> **Actualización desde una versión anterior:** Las versiones anteriores también escribían eventos estructurados de la aplicación en `faucet_log_events`. Esa tabla ya no se utiliza y puede eliminarse.
+
 ## Habilitación y Configuración de la Telemetría
 
 La telemetría en Faucet está deshabilitada por defecto. Para habilitarla, debes proporcionar una cadena de conexión de PostgreSQL. La configuración se puede realizar mediante opciones de línea de comandos o variables de entorno.
@@ -67,14 +70,21 @@ Para más detalles sobre estas opciones, consulta la página de [Opciones de Lí
 
 ## Datos Recopilados
 
-El sistema de telemetría de Faucet está diseñado para capturar información relevante para los aspectos operativos del servidor y las aplicaciones que gestiona. Aunque el esquema exacto y los puntos de datos pueden evolucionar, las categorías generales de datos recopilados incluyen:
+El sistema de telemetría de Faucet registra una fila por cada solicitud HTTP atendida por el servidor. La tabla `faucet_http_events` contiene:
 
-*   **Métricas de Solicitud/Respuesta:** Información sobre las solicitudes HTTP entrantes y las respuestas generadas, como rutas de solicitud, códigos de estado de respuesta y latencias.
-*   **Rendimiento del Worker:** Datos relacionados con el comportamiento de los procesos worker individuales, incluyendo potencialmente tiempos de procesamiento y tasas de error.
-*   **Eventos de Balanceo de Carga:** Información sobre cómo se distribuyen las solicitudes si se utilizan estrategias de balanceo de carga.
-*   **Información de la Instancia:** Detalles como el espacio de nombres y la versión configurados, para ayudar a contextualizar los datos.
+*   `request_uuid`: Identificador único de la solicitud.
+*   `namespace` y `version`: Espacio de nombres de telemetría y versión configurada de la aplicación.
+*   `target`: Worker que atendió la solicitud.
+*   `worker_route` y `worker_id`: Ruta y proceso worker que atendió la solicitud.
+*   `ip_addr`: Dirección IP del cliente, determinada por la opción `--ip-from`.
+*   `method`, `path` y `query_params`: Método HTTP y componentes de la URL.
+*   `http_version`: Versión del protocolo HTTP.
+*   `status`: Código de estado de la respuesta.
+*   `user_agent`: Cabecera `User-Agent` del cliente, cuando está presente.
+*   `elapsed`: Duración de la solicitud en milisegundos.
+*   `time`: Fecha y hora en que se completó la solicitud.
 
-Los datos se estructuran para ser almacenados en una base de datos PostgreSQL, lo que permite consultas basadas en SQL e integración con diversas herramientas de análisis y visualización.
+No se almacenan eventos estructurados a nivel de aplicación.
 
 ## Utilización de los Datos de Telemetría
 
