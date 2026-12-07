@@ -27,6 +27,9 @@ use tokio_util::codec::{FramedRead, LinesCodec};
 pub enum WorkerType {
     #[serde(alias = "Plumber")]
     Plumber,
+    #[serde(rename = "plumber2", alias = "Plumber2")]
+    #[value(name = "plumber2")]
+    Plumber2,
     #[serde(alias = "Shiny")]
     Shiny,
     #[serde(alias = "QuartoShiny", alias = "quarto-shiny")]
@@ -178,6 +181,34 @@ fn spawn_plumber_worker(config: &WorkerConfig) -> FaucetResult<Child> {
     log_stdio(child, config.target)
 }
 
+fn spawn_plumber2_worker(config: &WorkerConfig) -> FaucetResult<Child> {
+    // Prefer the `_server.yml` standard, then the conventional single-file
+    // `plumber.R`, and finally let plumber2 discover the files in the
+    // working directory.
+    let entry = if config.workdir.join("_server.yml").is_file() {
+        "_server.yml"
+    } else if config.workdir.join("plumber.R").is_file() {
+        "plumber.R"
+    } else {
+        "."
+    };
+
+    let command = format!(
+        r#"
+        plumber2::api_run(
+          plumber2::api("{entry}"),
+          host = "127.0.0.1",
+          port = {port},
+          block = TRUE
+        )
+        "#,
+        port = config.addr.port()
+    );
+    let child = spawn_child_rscript_process(config, command)?;
+
+    log_stdio(child, config.target)
+}
+
 fn spawn_shiny_worker(config: &WorkerConfig) -> FaucetResult<Child> {
     let command = format!(
         r###"
@@ -233,6 +264,7 @@ impl WorkerConfig {
     fn spawn_process(&self) -> FaucetResult<Child> {
         let child_result = match self.wtype {
             WorkerType::Plumber => spawn_plumber_worker(self),
+            WorkerType::Plumber2 => spawn_plumber2_worker(self),
             WorkerType::Shiny => spawn_shiny_worker(self),
             WorkerType::QuartoShiny => spawn_quarto_shiny_worker(self),
             #[cfg(test)]
@@ -413,5 +445,24 @@ impl WorkerConfigs {
         let workers = workers.into_boxed_slice();
 
         Ok(Self { workers })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Conf {
+        server_type: WorkerType,
+    }
+
+    #[test]
+    fn parses_plumber2_server_type() {
+        let conf: Conf = toml::from_str(r#"server_type = "plumber2""#).unwrap();
+        assert_eq!(conf.server_type, WorkerType::Plumber2);
+
+        let conf: Conf = toml::from_str(r#"server_type = "Plumber2""#).unwrap();
+        assert_eq!(conf.server_type, WorkerType::Plumber2);
     }
 }

@@ -34,7 +34,7 @@ use self::{logging::LogService, service::AddStateService};
 
 fn determine_strategy(server_type: WorkerType, strategy: Option<Strategy>) -> Strategy {
     match server_type {
-        WorkerType::Plumber =>
+        WorkerType::Plumber | WorkerType::Plumber2 =>
             strategy.unwrap_or_else(|| {
                 log::debug!(target: "faucet", "No load balancing strategy specified. Defaulting to round robin for plumber.");
                 Strategy::RoundRobin
@@ -330,6 +330,14 @@ mod tests {
     }
 
     #[test]
+    fn plumber2_defaults_to_round_robin() {
+        assert_eq!(
+            determine_strategy(WorkerType::Plumber2, None),
+            Strategy::RoundRobin
+        );
+    }
+
+    #[test]
     fn shiny_and_quarto_default_to_cookie_hash() {
         assert_eq!(
             determine_strategy(WorkerType::Shiny, None),
@@ -353,6 +361,10 @@ mod tests {
     fn explicit_strategy_is_preserved() {
         assert_eq!(
             determine_strategy(WorkerType::Plumber, Some(Strategy::Rps)),
+            Strategy::Rps
+        );
+        assert_eq!(
+            determine_strategy(WorkerType::Plumber2, Some(Strategy::Rps)),
             Strategy::Rps
         );
         assert_eq!(

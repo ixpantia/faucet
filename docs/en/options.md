@@ -142,7 +142,7 @@ to a higher number.
 
 - CLI: `--strategy` or `-s`
 - Environment: `FAUCET_STRATEGY`
-- Default: `round-robin` for `plumber`, `cookie-hash` for `shiny` and `quarto-shiny`
+- Default: `round-robin` for `plumber` and `plumber2`, `cookie-hash` for `shiny` and `quarto-shiny`
 - Possible values:
   - `round-robin`
   - `ip-hash`
@@ -185,10 +185,10 @@ Quarto Shiny applications.
 
 RPS tracks the request rate of each worker and starts or stops worker processes
 based on load. The threshold is set with `--max-rps`. This strategy is useful for
-Plumber APIs with variable traffic, but the first request after a worker has been
-stopped may be slower because the R process has to start. For Shiny and Quarto
-Shiny applications faucet falls back to `ip-hash`, since those apps need sticky
-sessions.
+Plumber and Plumber 2 APIs with variable traffic, but the first request after a
+worker has been stopped may be slower because the R process has to start. For
+Shiny and Quarto Shiny applications faucet falls back to `ip-hash`, since those
+apps need sticky sessions.
 
 ### Max RPS (RPS autoscaling threshold)
 
@@ -207,6 +207,7 @@ start another worker. Only used when `--strategy` is `rps`.
 - Possible values:
   - `auto`
   - `plumber`
+  - `plumber2`
   - `shiny`
   - `quarto-shiny`
 
@@ -218,6 +219,7 @@ and how to spawn the workers.
 Auto will attempt to determine the type of server based on the contents of the
 directory specified by `--dir`.
 
+- If the directory contains a `_server.yml` file whose `engine` is `plumber2`, it will be assumed to be a Plumber 2 server.
 - If the directory contains a `plumber.R` or `entrypoint.R` file, it will be assumed to be a Plumber server.
 - If the directory contains an `app.R`, or both `server.R` and `ui.R` files, it will be assumed to be a Shiny server.
 - If a `.qmd` file is provided via the `--qmd` argument, or if `FAUCET_QMD` is set, it will be assumed to be a Quarto Shiny application.
@@ -226,6 +228,17 @@ directory specified by `--dir`.
 #### Plumber
 
 Runs the server as a Plumber API. The default strategy is `round-robin`.
+
+#### Plumber 2
+
+Runs the server as a Plumber 2 (`plumber2`) API. The default strategy is
+`round-robin`. When the directory contains a `_server.yml`, faucet uses it as
+the entrypoint; otherwise it uses `plumber.R` if present, or lets plumber2
+discover the R files in the directory.
+
+A single-file plumber2 API named `plumber.R` cannot be distinguished from a
+Plumber 1 API automatically, so pass `--type plumber2` explicitly in that case.
+Faucet requires the `plumber2` package to be installed for these workers.
 
 #### Shiny
 
@@ -243,7 +256,7 @@ Requires the `--qmd` option to specify the Quarto document.
 - Default: `.`
 
 The directory to run the server from. This should be the directory that contains the
-`plumber.R` or Shiny app contents.
+`plumber.R`, the `_server.yml`, or Shiny app contents.
 
 ### App Directory (Shiny `appDir`)
 
