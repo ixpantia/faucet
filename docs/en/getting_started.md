@@ -182,7 +182,7 @@ workdir = "./qmd"
 qmd = "old_faithful.qmd"
 ```
 
-The `server_type` argument defines the type of application you want to deploy; currently, we have: `QuartoShiny`, `Shiny`, and `Plumber`.
+The `server_type` argument defines the type of application you want to deploy; currently, we have: `QuartoShiny`, `Shiny`, `Plumber`, and `Plumber2`.
 
 In the same configuration file `frouter.toml`, we can define the number of `workers` that each application needs.
 

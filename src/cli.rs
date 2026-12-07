@@ -13,6 +13,32 @@ fn is_plumber(dir: &Path) -> bool {
     plumber.exists() || plumber_entrypoint.exists()
 }
 
+fn server_yml_engine(contents: &str) -> Option<&str> {
+    for line in contents.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        if key.trim() != "engine" {
+            continue;
+        }
+        let value = value.split('#').next().unwrap_or("").trim();
+        let value = value.trim_matches(|c| c == '"' || c == '\'');
+        return Some(value);
+    }
+    None
+}
+
+fn is_plumber2(dir: &Path) -> bool {
+    let Ok(contents) = std::fs::read_to_string(dir.join("_server.yml")) else {
+        return false;
+    };
+    server_yml_engine(&contents) == Some("plumber2")
+}
+
 fn is_shiny(dir: &Path) -> bool {
     let shiny_app = dir.join("app.R");
     let shiny_ui = dir.join("ui.R");
@@ -25,9 +51,10 @@ struct ServerTypeArg(Option<WorkerType>);
 
 impl clap::ValueEnum for ServerTypeArg {
     fn value_variants<'a>() -> &'a [Self] {
-        static VARIANTS: [ServerTypeArg; 4] = [
+        static VARIANTS: [ServerTypeArg; 5] = [
             ServerTypeArg(None),
             ServerTypeArg(Some(WorkerType::Plumber)),
+            ServerTypeArg(Some(WorkerType::Plumber2)),
             ServerTypeArg(Some(WorkerType::Shiny)),
             ServerTypeArg(Some(WorkerType::QuartoShiny)),
         ];
@@ -159,7 +186,9 @@ impl StartArgs {
         match self.type_.0 {
             Some(worker_type) => worker_type,
             None => {
-                if is_plumber(&self.dir) {
+                if is_plumber2(&self.dir) {
+                    WorkerType::Plumber2
+                } else if is_plumber(&self.dir) {
                     WorkerType::Plumber
                 } else if is_shiny(&self.dir) {
                     WorkerType::Shiny
@@ -169,5 +198,47 @@ impl StartArgs {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_yml_engine_parsing() {
+        assert_eq!(Some("plumber2"), server_yml_engine("engine: plumber2\n"));
+        assert_eq!(
+            Some("plumber2"),
+            server_yml_engine("engine: \"plumber2\"\n")
+        );
+        assert_eq!(
+            Some("plumber2"),
+            server_yml_engine("engine: plumber2 # the engine\n")
+        );
+        assert_eq!(Some("fiery"), server_yml_engine("engine: fiery\n"));
+        assert_eq!(None, server_yml_engine("routes:\n  - api.R\n"));
+        assert_eq!(
+            Some("plumber2"),
+            server_yml_engine("---\nengine: plumber2\nroutes:\n  - api.R\n")
+        );
+    }
+
+    #[test]
+    fn detects_plumber2_from_server_yml() {
+        let dir = std::env::temp_dir().join(format!("faucet-cli-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        std::fs::write(
+            dir.join("_server.yml"),
+            "engine: plumber2\nroutes:\n  - api.R\n",
+        )
+        .unwrap();
+        assert!(is_plumber2(&dir));
+
+        std::fs::write(dir.join("_server.yml"), "engine: fiery\n").unwrap();
+        assert!(!is_plumber2(&dir));
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

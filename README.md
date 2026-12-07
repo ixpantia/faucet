@@ -43,6 +43,20 @@ To start a plumber API, simply specify the directory containing the `'plumber.R'
 faucet start --dir /path/to/plumber/api
 ```
 
+### Start a Plumber 2 API
+
+[Plumber 2](https://plumber2.posit.co) (`plumber2`) is a separate package from Plumber and uses the `_server.yml` standard. If the directory contains a `_server.yml` whose engine is `plumber2`, faucet will automatically detect it and start the API.
+
+```bash
+faucet start --dir /path/to/plumber2/api
+```
+
+Single-file plumber2 APIs have no unambiguous marker, so set the type explicitly:
+
+```bash
+faucet start --dir /path/to/plumber2/api --type plumber2
+```
+
 ### Start a Shiny Application
 
 To start a Shiny Application, specify the directory containing the `'app.R'` file. faucet will automatically detect the file and start the application.
@@ -69,7 +83,7 @@ faucet start --dir /path/to/your/app --workers 4
 
 ### Pick a Load Balancing Strategy
 
-faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber) and Cookie Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
+faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber and Plumber 2) and Cookie Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
 
 ```bash
 faucet start --dir /path/to/plumber/api --strategy cookie-hash
@@ -81,6 +95,7 @@ By default, faucet will try to detect the type of application based on the files
 
 ```bash
 faucet start --dir /path/to/plumber/api --type plumber
+faucet start --dir /path/to/plumber2/api --type plumber2
 faucet start --dir /path/to/shiny/app --type shiny
 faucet start --qmd /path/to/example.qmd --type quarto-shiny
 ```

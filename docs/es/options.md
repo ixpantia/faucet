@@ -122,7 +122,7 @@ El número de procesos de trabajo a generar. En una carga de trabajo limitada po
 
 - CLI: `--strategy` o `-s`
 - Entorno: `FAUCET_STRATEGY`
-- Predeterminado: `round-robin` para `plumber`, `cookie-hash` para `shiny` y `quarto-shiny`
+- Predeterminado: `round-robin` para `plumber` y `plumber2`, `cookie-hash` para `shiny` y `quarto-shiny`
 - Valores posibles:
   - `round-robin`
   - `ip-hash`
@@ -153,7 +153,7 @@ Cookie Hash utiliza una cookie para identificar al worker al que se debe enviar 
 
 RPS monitorea la tasa de solicitudes de cada worker y arranca o detiene procesos
 según la carga. El umbral se configura con `--max-rps`. Esta estrategia es útil
-para APIs de Plumber con tráfico variable, pero la primera solicitud después de
+para APIs de Plumber y Plumber 2 con tráfico variable, pero la primera solicitud después de
 detener un worker puede ser más lenta porque el proceso R debe iniciarse. Para
 aplicaciones Shiny y Quarto Shiny, faucet usa `ip-hash` en su lugar, ya que
 necesitan sesiones persistentes.
@@ -175,6 +175,7 @@ intente iniciar otro worker. Solo se usa cuando `--strategy` es `rps`.
 - Valores posibles:
   - `auto`
   - `plumber`
+  - `plumber2`
   - `shiny`
   - `quarto-shiny`
 
@@ -184,6 +185,7 @@ El tipo de servidor a ejecutar. Se utiliza para determinar la estrategia correct
 
 Auto intentará determinar el tipo de servidor basándose en el contenido del directorio especificado por `--dir`.
 
+- Si el directorio contiene un archivo `_server.yml` cuyo `engine` es `plumber2`, se asumirá que es un servidor Plumber 2.
 - Si el directorio contiene un archivo `plumber.R` o `entrypoint.R`, se asumirá que es un servidor Plumber.
 - Si el directorio contiene un archivo `app.R`, o ambos archivos `server.R` y `ui.R`, se asumirá que es un servidor Shiny.
 - Si se proporciona un archivo `.qmd` a través del argumento `--qmd`, o si `FAUCET_QMD` está establecido, se asumirá que es una aplicación Quarto Shiny.
@@ -192,6 +194,19 @@ Auto intentará determinar el tipo de servidor basándose en el contenido del di
 #### Plumber
 
 Ejecuta el servidor como una API de Plumber. La estrategia predeterminada es `round-robin`.
+
+#### Plumber 2
+
+Ejecuta el servidor como una API de Plumber 2 (`plumber2`). La estrategia
+predeterminada es `round-robin`. Cuando el directorio contiene un
+`_server.yml`, faucet lo usa como punto de entrada; de lo contrario usa
+`plumber.R` si existe, o deja que plumber2 descubra los archivos R del
+directorio.
+
+Una API de plumber2 de un solo archivo llamada `plumber.R` no se puede
+distinguir automáticamente de una API de Plumber 1, así que en ese caso pasa
+`--type plumber2` explícitamente. Faucet requiere que el paquete `plumber2`
+esté instalado para estos workers.
 
 #### Shiny
 
@@ -207,7 +222,7 @@ Ejecuta el servidor como una aplicación Quarto Shiny. La estrategia predetermin
 - Entorno: `FAUCET_DIR`
 - Predeterminado: `.`
 
-El directorio desde el cual ejecutar el servidor. Este debe ser el directorio que contiene el `plumber.R` o el contenido de la aplicación Shiny.
+El directorio desde el cual ejecutar el servidor. Este debe ser el directorio que contiene el `plumber.R`, el `_server.yml` o el contenido de la aplicación Shiny.
 
 ### App Directory (`appDir` de Shiny)
 

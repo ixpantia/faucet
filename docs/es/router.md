@@ -46,8 +46,8 @@ route = "/mi_aplicacion/"
 
 # El tipo de aplicación.
 # (Requerido)
-# Posibles valores: "plumber", "shiny", "quarto-shiny"
-# Alias como "Plumber", "Shiny", "QuartoShiny" también son aceptados.
+# Posibles valores: "plumber", "plumber2", "shiny", "quarto-shiny"
+# Alias como "Plumber", "Plumber2", "Shiny", "QuartoShiny" también son aceptados.
 server_type = "shiny"
 
 # El directorio de trabajo para esta aplicación específica.
@@ -66,7 +66,7 @@ app_dir = "source" # Busca ./apps/mi_app_shiny/source/app.R
 workers = 2
 
 # La estrategia de balanceo de carga para esta aplicación.
-# (Opcional, los valores por defecto dependen del tipo de aplicación: "cookie-hash" para shiny/quarto-shiny, "round-robin" para plumber)
+# (Opcional, los valores por defecto dependen del tipo de aplicación: "cookie-hash" para shiny/quarto-shiny, "round-robin" para plumber/plumber2)
 # Posibles valores: "round-robin", "ip-hash", "cookie-hash", "rps"
 strategy = "ip-hash"
 
@@ -83,13 +83,13 @@ strategy = "ip-hash"
 ### Campos Explicados:
 
 *   `route` (String, Requerido): El prefijo de la ruta URL. **Este prefijo debe terminar con una barra inclinada (ej., `/app/`, `/api/v1/`) a menos que sea la ruta raíz (`/`)**. Faucet dirigirá las solicitudes que comiencen con esta ruta a la aplicación configurada.
-*   `server_type` (String, Requerido): Determina el tipo de aplicación R. Debe ser uno de `plumber`, `shiny` o `quarto-shiny`. Alias como `Plumber`, `Shiny`, `QuartoShiny` también son aceptados.
+*   `server_type` (String, Requerido): Determina el tipo de aplicación R. Debe ser uno de `plumber`, `plumber2`, `shiny` o `quarto-shiny`. Alias como `Plumber`, `Plumber2`, `Shiny`, `QuartoShiny` también son aceptados.
 *   `workdir` (String, Opcional): El directorio de trabajo base para la aplicación. Si no se especifica, por defecto es el directorio donde se está ejecutando Faucet (típicamente donde se encuentra `frouter.toml`). Las rutas para `app_dir` y `qmd` se resuelven típicamente en relación con este.
 *   `app_dir` (String, Opcional): Un subdirectorio dentro de `workdir` que contiene el archivo principal de la aplicación (por ejemplo, `app.R` para Shiny, `plumber.R` para Plumber). Por ejemplo, si `workdir = "./mi_coleccion_apps"` y `app_dir = "app_especifica_src"`, Faucet buscará `./mi_coleccion_apps/app_especifica_src/app.R`. Si el archivo principal está directamente en `workdir`, puedes omitir esto o usar `app_dir = "."`.
 *   `workers` (Integer, Requerido): El número de procesos worker de R a lanzar para esta ruta específica. Debe ser un entero positivo.
 *   `strategy` (String, Opcional): La estrategia de balanceo de carga para esta ruta.
     *   Para aplicaciones `shiny` y `quarto-shiny`, `cookie-hash` es el valor por defecto; `ip-hash` también es una opción válida para la persistencia de la sesión.
-    *   Para APIs `plumber`, `round-robin` es el valor por defecto común.
+    *   Para APIs `plumber` y `plumber2`, `round-robin` es el valor por defecto común.
     *   Opciones disponibles: `round-robin`, `ip-hash`, `cookie-hash`, `rps`.
 *   `qmd` (String, Opcional): Si `server_type` es `quarto-shiny`, este campo es requerido y debe especificar la ruta al archivo `.qmd`. Esta ruta es típicamente relativa a `workdir`.
 *   `max_rps` (Float, Opcional): Máximo de solicitudes por segundo por worker para la estrategia `rps`. Predeterminado: `10.0`.

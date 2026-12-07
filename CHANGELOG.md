@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### 🚀 Features
+
+- Adds support for Plumber 2 (`plumber2`) APIs, including `_server.yml` auto-detection and the `--type plumber2` option.
+
 ### ⚠️ Breaking Changes
 
 - Removes FastAPI and arbitrary script runner support. faucet now only starts R-based workers (Plumber, Shiny, and Quarto Shiny).
