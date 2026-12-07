@@ -28,7 +28,7 @@ The primary option for router mode is to specify the configuration file:
 *   **Environment Variable:** `FAUCET_ROUTER_CONF=<PATH_TO_CONFIG_FILE>`
 *   **Default:** If not specified, Faucet will look for a file named `frouter.toml` in the current working directory (`./frouter.toml`).
 
-Global Faucet options such as `--host`, `--ip-from`, `--rscript`, `--quarto`, and telemetry settings (e.g., `--pg-con-string`) apply to the entire router instance and all routes it manages.
+Global Faucet options such as `--host`, `--ip-from`, `--rscript`, and `--quarto` apply to the entire router instance and all routes it manages.
 
 ## Configuration File (`frouter.toml`)
 

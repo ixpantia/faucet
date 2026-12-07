@@ -155,38 +155,6 @@ cargo install faucet-server
    cargo install --path .
    ```
 
-## HTTP Telemetry
-
-faucet offers the option of saving HTTP events to a PostgreSQL database.
-This can be very helpful for tracking latency, total API calls and other
-important information.
-
-In order to use this feature you will need a PostgreSQL database with a table
-called `faucet_http_events`. You can create the table with
-the following SQL query:
-
-```sql
-CREATE TABLE faucet_http_events (
-    request_uuid UUID,
-    namespace TEXT,
-    version TEXT,
-    target TEXT,
-    worker_route TEXT,
-    worker_id INT,
-    ip_addr INET,
-    method TEXT,
-    path TEXT,
-    query_params TEXT,
-    http_version TEXT,
-    status SMALLINT,
-    user_agent TEXT,
-    elapsed BIGINT,
-    time TIMESTAMPTZ
-);
-```
-
-To connect to the database, pass the `FAUCET_TELEMETRY_POSTGRES_STRING` environment variable or the `--pg-con-string` CLI argument. You can also specify a `--telemetry-namespace` to track different services on the same database.
-
 ## Useful links
 
 - [faucet Documentation](https://ixpantia.github.io/faucet/)

@@ -46,7 +46,7 @@ Worker logs are divided into two components: `stdout` and `stderr`.
 level. The source is the worker who owns the underlying process. The message
 is the line of output from the process.
 
-> **Migration note:** The `faucet` R logging package and its structured event tracing are no longer available. Use application `stdout`/`stderr` for application logs; faucet still captures both.
+> **Migration note:** The `faucet` R logging package and PostgreSQL telemetry have been removed. Use application `stdout`/`stderr` for logs; faucet still captures both. For telemetry, use Shiny's OpenTelemetry support or an external collector.
 
 ## Filtering logs
 

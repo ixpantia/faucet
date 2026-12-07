@@ -106,52 +106,6 @@ La estrategia utilizada para apagar faucet. `immediate` termina cada conexión a
 
 Tamaño máximo de un mensaje de WebSocket. Esto es útil para la prevención de ataques DDOS. Si no se establece, no hay límite de tamaño.
 
-### Telemetría: Cadena de Conexión de PostgreSQL
-
-- CLI: `--pg-con-string`
-- Entorno: `FAUCET_TELEMETRY_POSTGRES_STRING`
-- Predeterminado: `None`
-
-Cadena de conexión a una base de datos PostgreSQL para guardar eventos HTTP. Si se proporciona, faucet intentará registrar los eventos HTTP en esta base de datos.
-
-### Telemetría: Namespace
-
-- CLI: `--telemetry-namespace`
-- Entorno: `FAUCET_TELEMETRY_NAMESPACE`
-- Predeterminado: `faucet`
-
-Espacio de nombres bajo el cual se guardan los eventos HTTP en PostgreSQL.
-
-### Telemetría: Versión
-
-- CLI: `--telemetry-version`
-- Entorno: `FAUCET_TELEMETRY_VERSION`
-- Predeterminado: `None`
-
-Representa la versión del código fuente del servicio que se está ejecutando. Esto es útil para filtrar datos de telemetría.
-
-### Telemetría: Certificado SSL de PostgreSQL
-
-- CLI: `--pg-sslcert`
-- Entorno: `FAUCET_TELEMETRY_POSTGRES_SSLCERT`
-- Predeterminado: `None`
-
-Ruta a un archivo de certificado de CA para verificar el servidor PostgreSQL al usar SSL/TLS. Requerido si `--pg-sslmode` se establece en `verify-ca` o `verify-full`. El certificado debe estar en formato PEM o DER.
-
-### Telemetría: Modo SSL de PostgreSQL
-
-- CLI: `--pg-sslmode`
-- Entorno: `FAUCET_TELEMETRY_POSTGRES_SSLMODE`
-- Predeterminado: `prefer`
-- Valores posibles:
-  - `disable`
-  - `prefer`
-  - `require`
-  - `verify-ca`
-  - `verify-full`
-
-Controla el comportamiento de SSL/TLS para la conexión de PostgreSQL. Si se establece en `verify-ca` o `verify-full`, se debe proporcionar un certificado de CA a través de `--pg-sslcert` o `FAUCET_TELEMETRY_POSTGRES_SSLCERT`.
-
 ## Opciones del Subcomando `start`
 
 Estas opciones son específicas del subcomando `start`, utilizado para ejecutar un servidor faucet estándar.

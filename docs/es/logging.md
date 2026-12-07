@@ -46,7 +46,7 @@ Los logs de trabajadores se dividen en dos componentes: `stdout` y `stderr`.
 fuente es el trabajador que posee el proceso subyacente. El mensaje es la línea
 de salida del proceso.
 
-> **Nota de migración:** El paquete de R `faucet` y su trazabilidad de eventos estructurados ya no están disponibles. Usa `stdout`/`stderr` de la aplicación para los logs; faucet sigue capturando ambos.
+> **Nota de migración:** El paquete de R `faucet` y la telemetría de PostgreSQL han sido eliminados. Usa `stdout`/`stderr` de la aplicación para los logs; faucet sigue capturando ambos. Para telemetría, usa el soporte de OpenTelemetry de Shiny o un colector externo.
 
 ## Filtrado de logs
 

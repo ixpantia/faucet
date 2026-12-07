@@ -1,7 +1,7 @@
 use hyper::{http::HeaderValue, Method, Request, Response, Uri, Version};
 
 use super::onion::{Layer, Service};
-use crate::{server::service::State, telemetry::send_http_event};
+use crate::server::service::State;
 use std::{net::IpAddr, time};
 
 pub mod logger {
@@ -125,10 +125,8 @@ pub mod logger {
 
 #[derive(Clone, Copy)]
 pub struct StateData {
-    pub uuid: uuid::Uuid,
     pub ip: IpAddr,
     pub worker_route: Option<&'static str>,
-    pub worker_id: usize,
     pub target: &'static str,
 }
 
@@ -139,15 +137,11 @@ trait StateLogData: Send + Sync + 'static {
 impl StateLogData for State {
     #[inline(always)]
     fn get_state_data(&self) -> StateData {
-        let uuid = self.uuid;
         let ip = self.remote_addr;
-        let worker_id = self.client.config.worker_id;
         let worker_route = self.client.config.worker_route;
         let target = self.client.config.target;
         StateData {
-            uuid,
             ip,
-            worker_id,
             worker_route,
             target,
         }
@@ -275,7 +269,6 @@ where
         let (res, log_data) = capture_log_data::<_, _, _, State>(&self.inner, req).await?;
 
         log_data.log();
-        send_http_event(log_data);
 
         Ok(res)
     }
@@ -304,10 +297,8 @@ mod tests {
         impl StateLogData for MockState {
             fn get_state_data(&self) -> StateData {
                 StateData {
-                    uuid: uuid::Uuid::now_v7(),
                     ip: IpAddr::V4([127, 0, 0, 1].into()),
                     target: "test",
-                    worker_id: 1,
                     worker_route: None,
                 }
             }
@@ -402,11 +393,9 @@ mod tests {
 
         let log_data = HttpLogData {
             state_data: StateData {
-                uuid: uuid::Uuid::now_v7(),
                 target: "test",
                 ip: IpAddr::V4([127, 0, 0, 1].into()),
                 worker_route: None,
-                worker_id: 1,
             },
             method: Method::GET,
             path: "https://example.com/".parse().unwrap(),

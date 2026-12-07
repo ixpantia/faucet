@@ -4,7 +4,6 @@ use faucet_server::error::FaucetResult;
 use faucet_server::leak;
 use faucet_server::server::logger::build_logger;
 use faucet_server::server::{FaucetServerBuilder, RouterConfig};
-use faucet_server::telemetry::TelemetryManager;
 use faucet_server::{cli::Shutdown, shutdown};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
@@ -20,23 +19,6 @@ pub async fn main() -> FaucetResult<()> {
         Shutdown::Immediate => shutdown::immediate(),
         Shutdown::Graceful => shutdown::graceful(),
     };
-
-    let telemetry = cli_args.pg_con_string.map(|pg_con| {
-        match TelemetryManager::start_postgres(
-            &cli_args.telemetry_namespace,
-            cli_args.telemetry_version.as_deref(),
-            &pg_con,
-            cli_args.pg_sslmode,
-            cli_args.pg_sslcert.as_deref(),
-            shutdown_signal,
-        ) {
-            Ok(telemetry) => telemetry,
-            Err(e) => {
-                eprintln!("Unable to start telemetry manager: {e}");
-                std::process::exit(1);
-            }
-        }
-    });
 
     let log_thread_handle = build_logger(
         cli_args
@@ -93,11 +75,6 @@ pub async fn main() -> FaucetResult<()> {
     }
 
     log::debug!("Main server shutdown. Waiting to shutdown co-routines.");
-
-    if let Some(telemetry) = telemetry {
-        log::debug!("Waiting to stop DB writes");
-        let _ = telemetry.http_events_join_handle.await;
-    }
 
     if let Some(handle) = log_thread_handle {
         log::debug!("Waiting for log thread to be finished!");
