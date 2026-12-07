@@ -64,83 +64,6 @@ faucet desplegará el documento Quarto como una aplicación Shiny.
 
 3. Abre tu navegador web y navega a [http://127.0.0.1:3838](http://127.0.0.1:3838) para ver tu aplicación Quarto en acción.
 
-## Ejecutando una Aplicación FastAPI
-
-faucet también puede servir aplicaciones de Python construidas con FastAPI. Esta característica depende de que `uv` esté disponible en el `PATH` de tu sistema.
-
-1.  Crea una aplicación FastAPI simple. Crea un archivo llamado `main.py` en el directorio de tu proyecto:
-
-    ```python
-    # main.py
-    from fastapi import FastAPI
-
-    app = FastAPI()
-
-    @app.get("/")
-    def read_root():
-        return {"Hola": "Faucet"}
-    ```
-
-2.  Necesitarás `uvicorn` y `fastapi` en tu entorno de Python. Si estás usando `uv`, puedes instalarlos con:
-
-    ```bash
-    uv pip install fastapi uvicorn
-    ```
-
-3.  Inicia faucet y apúntalo a tu aplicación FastAPI:
-
-    ```bash
-    faucet start --type fast-api --dir .
-    ```
-    faucet buscará un archivo `main.py` en el directorio especificado y luego lo servirá usando `uv run uvicorn main:app`.
-
-4.  Abre tu navegador web y navega a [http://127.0.0.1:3838](http://127.0.0.1:3838) para ver la respuesta de tu aplicación FastAPI.
-
-## Ejecutando un Script de R
-
-Puedes ejecutar scripts de R arbitrarios usando el subcomando `rscript`. Faucet gestionará la ejecución del script.
-
-1.  Crea un script de R, por ejemplo `task.R`:
-
-    ```R
-    # task.R
-    print("Ejecutando una tarea en R.")
-    Sys.sleep(5)
-    print("Tarea finalizada.")
-    ```
-
-2.  Ejecuta el script usando faucet:
-
-    ```bash
-    faucet rscript task.R
-    ```
-    Esto ejecutará `Rscript task.R` bajo la gestión de faucet. Puedes pasar cualquier argumento a tu script como lo harías normalmente.
-
-## Ejecutando un Script de Python
-
-De manera similar, puedes ejecutar scripts de Python o cualquier comando `uv` usando el subcomando `uv`. Esto requiere que `uv` esté instalado y disponible en tu `PATH`.
-
-1.  Crea un script de Python, por ejemplo `task.py`:
-
-    ```python
-    # task.py
-    import time
-    print("Ejecutando una tarea en Python.")
-    time.sleep(5)
-    print("Tarea finalizada.")
-    ```
-
-2.  Ejecuta el script usando faucet:
-
-    ```bash
-    faucet uv run task.py
-    ```
-    Esto ejecutará `uv run task.py`. Se pueden pasar cualquier argumento a `uv`. Por ejemplo, para instalar un paquete en el entorno actual:
-
-    ```bash
-    faucet uv pip install requests
-    ```
-
 ### Añadiendo más workers
 
 Si tu computadora tiene más de un núcleo de CPU, probablemente viste que se crearon muchos workers cuando iniciaste faucet. Esto se debe a que faucet detecta automáticamente el número de núcleos de CPU en tu computadora y crea un worker por cada núcleo.
@@ -202,9 +125,6 @@ Para explicar mejor la configuración, tenemos un repositorio de ejemplo llamado
 │
 ├───qmd
 │   │   old_faithful.qmd
-│
-├───py-api
-│   │   main.py
 ```
 
 Ejemplo de `frouter.toml`:
@@ -253,16 +173,9 @@ workers = 1
 server_type = "QuartoShiny"
 workdir = "./qmd"
 qmd = "old_faithful.qmd"
-
-# Demostración de cómo servir una aplicación FastAPI
-[[route]]
-route = "/py-api/"
-workers = 1
-server_type = "FastAPI"
-workdir = "./py-api"
 ```
 
-El argumento `server_type` define el tipo de aplicación que deseas desplegar; actualmente, tenemos: `QuartoShiny`, `Shiny`, `Plumber`, y `FastAPI`.
+El argumento `server_type` define el tipo de aplicación que deseas desplegar; actualmente, tenemos: `QuartoShiny`, `Shiny`, y `Plumber`.
 
 En el mismo archivo de configuración `frouter.toml`, podemos definir el número de `workers` que necesita cada aplicación.
 
@@ -281,7 +194,6 @@ Todas las aplicaciones estarán en el mismo puerto pero con diferentes rutas, se
 - Text Shiny [`/text/`]: [`http://localhost:3838/text/`](http://localhost:3838/text/)
 - Plumber API [`/api/`]: [`http://localhost:3838/api/__docs__/`](http://localhost:3838/api/__docs__/)
 - Quarto Shiny App [`/qmd/`]: [`http://localhost:3838/qmd/`](http://localhost:3838/qmd/)
-- FastAPI App [`/py-api/`]: [`http://localhost:3838/py-api/`](http://localhost:3838/py-api/)
 
 
 ## Conclusión

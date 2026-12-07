@@ -5,27 +5,25 @@
 [![test](https://github.com/ixpantia/faucet/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/ixpantia/faucet/actions/workflows/test.yaml)
 <!-- badges: end -->
 
-Scale, deploy and route R and Python applications with ease and efficiency.
+Scale, deploy and route R applications with ease and efficiency.
 
 ## Summary
 
-Welcome to faucet, a feature-rich deployment platform for Shiny Applications, Plumber APIs, and FastAPI applications. faucet features load balancing, routing, logging, replication, and more, all in one place, unifying your workflow for deploying R and Python-based applications.
+Welcome to faucet, a feature-rich deployment platform for Shiny Applications and Plumber APIs. faucet features load balancing, routing, logging, replication, and more, all in one place, unifying your workflow for deploying R-based applications.
 
 ## Features
 
-- **High Performance:** faucet is designed with speed in mind, leveraging Rust's performance benefits to ensure your R and Python applications run smoothly and efficiently.
-
-- **Polyglot Support:** Natively deploy applications written in R (Plumber, Shiny) and Python (FastAPI), or run arbitrary `Rscript` and Python (`uv`) scripts.
+- **High Performance:** faucet is designed with speed in mind, leveraging Rust's performance benefits to ensure your R applications run smoothly and efficiently.
 
 - **Load Balancing:** Choose between Round Robin, IP Hash, and Cookie Hash load balancing strategies to distribute incoming requests among multiple instances, optimizing resource utilization.
 
-- **Replicas:** Easily scale your Plumber APIs, Shiny Applications, and FastAPI applications by running multiple replicas, allowing for improved performance and increased availability.
+- **Replicas:** Easily scale your Plumber APIs and Shiny Applications by running multiple replicas, allowing for improved performance and increased availability.
 
-- **Simplified Deployment:** faucet simplifies the deployment process, making it a breeze to get your R and Python applications up and running quickly.
+- **Simplified Deployment:** faucet simplifies the deployment process, making it a breeze to get your R applications up and running quickly.
 
 - **Asynchronous & Concurrent:** faucet leverages asynchronous and concurrent processing, ensuring optimal utilization of resources and responsive handling of requests.
 
-- **Routing**: Run multiple Shiny Applications, Plumber APIs, FastAPI applications, and Quarto Documents on a single server with our easy-to-configure router.
+- **Routing**: Run multiple Shiny Applications, Plumber APIs, and Quarto Documents on a single server with our easy-to-configure router.
 
 ## Usage
 
@@ -55,33 +53,6 @@ faucet start --dir /path/to/shiny/app
 
 > **Note:** On Shiny applications, faucet will default to IP Hash load balancing. This is because Shiny applications require a persistent connection between the client and the server.
 
-### Start a FastAPI Application
-
-To start a FastAPI application, specify the directory containing your `main.py` file. faucet uses `uv` to manage the Python environment and run the application.
-
-```bash
-faucet start --dir /path/to/fastapi/app --type fast-api
-```
-
-### Running Scripts
-
-#### Rscript
-Faucet can execute arbitrary R scripts using the `rscript` subcommand. Any arguments following `rscript` are passed directly to the script.
-
-```bash
-faucet rscript path/to/your/script.R --arg1 value1
-```
-
-#### Python with `uv`
-Similarly, you can run any `uv` command, which is useful for executing Python scripts or managing dependencies.
-
-```bash
-faucet uv run path/to/your/script.py
-```
-```bash
-faucet uv pip install pandas
-```
-
 ### Customizing Your Server
 
 The server will listen on port `3838` by default. To change the host and port, use the `--host` flag.
@@ -98,7 +69,7 @@ faucet start --dir /path/to/your/app --workers 4
 
 ### Pick a Load Balancing Strategy
 
-faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber, FastAPI) and IP Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
+faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber) and IP Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
 
 ```bash
 faucet start --dir /path/to/plumber/api --strategy cookie-hash
@@ -111,7 +82,6 @@ By default, faucet will try to detect the type of application based on the files
 ```bash
 faucet start --dir /path/to/plumber/api --type plumber
 faucet start --dir /path/to/shiny/app --type shiny
-faucet start --dir /path/to/fastapi/app --type fast-api
 faucet start --qmd /path/to/example.qmd --type quarto-shiny
 ```
 

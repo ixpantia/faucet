@@ -50,14 +50,6 @@ El binario/ejecutable `Rscript` a utilizar. Esto es útil si necesitas tener var
 
 El binario/ejecutable `quarto` a utilizar. Esto es útil si tienes varias versiones de Quarto instaladas o si no está en tu `$PATH`.
 
-### Uv (Definir un binario/ejecutable `uv` personalizado)
-
-- CLI: `--uv`
-- Entorno: `FAUCET_UV`
-- Predeterminado: `uv`
-
-El binario/ejecutable `uv` a utilizar. Esto es útil si tienes múltiples versiones de `uv` instaladas, o si no está en el `PATH` de tu sistema. `uv` es requerido para ejecutar aplicaciones FastAPI y subcomandos `uv`.
-
 ### Log File (Redirigir el registro a un archivo)
 
 - CLI: `--log-file` o `-l`
@@ -205,7 +197,6 @@ Cookie Hash utiliza una cookie para identificar al worker al que se debe enviar 
   - `plumber`
   - `shiny`
   - `quarto-shiny`
-  - `fast-api`
 
 El tipo de servidor a ejecutar. Se utiliza para determinar la estrategia correcta a usar y cómo generar los workers.
 
@@ -229,10 +220,6 @@ Ejecuta el servidor como una aplicación Shiny. La estrategia predeterminada es 
 #### Quarto Shiny
 
 Ejecuta el servidor como una aplicación Quarto Shiny. La estrategia predeterminada es `ip-hash`. Requiere la opción `--qmd` para especificar el documento Quarto.
-
-#### FastAPI
-
-Ejecuta el servidor como una aplicación FastAPI. La estrategia predeterminada es `round-robin`. Esto requiere que `uv` esté instalado. Faucet buscará un archivo `main.py` en el directorio especificado y lo servirá.
 
 ### Directory (Directorio de trabajo)
 
@@ -269,15 +256,3 @@ Estas opciones son específicas del subcomando `router`, utilizado para ejecutar
 - Predeterminado: `./frouter.toml`
 
 Ruta al archivo de configuración TOML del router.
-
-## Subcomando `rscript`
-
-Este subcomando te permite ejecutar un script de R arbitrario. Cualquier argumento que siga a `rscript` se pasará directamente al ejecutable `Rscript`.
-
-Ejemplo: `faucet rscript mi_script.R --arg1 valor1`
-
-## Subcomando `uv`
-
-Este subcomando te permite ejecutar comandos `uv` arbitrarios. Esto es particularmente útil para ejecutar scripts de Python o gestionar entornos de Python. Cualquier argumento que siga a `uv` se pasará directamente al ejecutable `uv`.
-
-Ejemplo: `faucet uv run mi_script.py` o `faucet uv pip install pandas`

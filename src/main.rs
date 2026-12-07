@@ -1,6 +1,5 @@
 use clap::Parser;
 use faucet_server::cli::{Args, Commands};
-use faucet_server::client::worker::log_stdio;
 use faucet_server::error::FaucetResult;
 use faucet_server::leak;
 use faucet_server::server::logger::build_logger;
@@ -68,7 +67,6 @@ pub async fn main() -> FaucetResult<()> {
                 .bind(cli_args.host.parse()?)
                 .workdir(start_args.dir)
                 .rscript(cli_args.rscript)
-                .uv(cli_args.uv)
                 .app_dir(start_args.app_dir)
                 .quarto(cli_args.quarto)
                 .qmd(start_args.qmd)
@@ -85,43 +83,12 @@ pub async fn main() -> FaucetResult<()> {
                 .run(
                     cli_args.rscript,
                     cli_args.quarto,
-                    cli_args.uv,
                     cli_args.ip_from.into(),
                     cli_args.host.parse()?,
                     shutdown_signal,
                     websocket_config,
                 )
                 .await?;
-        }
-        Commands::Rscript { args } => {
-            let child = tokio::process::Command::new(cli_args.rscript)
-                .args(args)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::piped())
-                .spawn()
-                .unwrap();
-
-            let mut child = log_stdio(child, "faucet").unwrap();
-
-            child.wait().await?;
-
-            shutdown_signal.shutdown();
-        }
-        Commands::Uv { args } => {
-            let child = tokio::process::Command::new(cli_args.uv)
-                .args(args)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::piped())
-                .spawn()
-                .unwrap();
-
-            let mut child = log_stdio(child, "faucet").unwrap();
-
-            child.wait().await?;
-
-            shutdown_signal.shutdown();
         }
     }
 
