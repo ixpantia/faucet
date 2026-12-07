@@ -2,8 +2,15 @@
 
 ### ⚠️ Breaking Changes
 
+- Removes FastAPI and arbitrary script runner support. faucet now only starts R-based workers (Plumber, Shiny, and Quarto Shiny).
 - Removes PostgreSQL telemetry (`faucet_http_events`) and all `--pg-*` / `--telemetry-*` options. Use Shiny's OpenTelemetry support or an external collector instead.
 - Removes the `faucet` R logging package and structured application event telemetry. The `faucet_log_events` table is no longer created or written to, and existing deployments can drop it. Use application `stdout`/`stderr` for logs; faucet still captures both.
+- Removes the undocumented `Faucet-Request-Uuid` request header. It was only consumed by the removed R logging package.
+
+### 🐛 Bug Fixes
+
+- Shiny and Quarto Shiny now actually use the documented `cookie-hash` default when `--strategy` is omitted.
+
 ## [2.1.1] - 2026-06-23
 
 ### 🐛 Bug Fixes

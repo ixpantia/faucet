@@ -1,82 +1,35 @@
-use uuid::Uuid;
-
-use super::LoadBalancingStrategy;
+use super::backoff::exponential_backoff;
+use super::hash::uuid_to_index;
+use super::targets::Targets;
 use super::WorkerConfig;
 use crate::client::Client;
-use crate::leak;
 use std::time::Duration;
-
-struct Targets {
-    targets: &'static [Client],
-}
-
-impl Targets {
-    fn new(configs: &[&'static WorkerConfig]) -> Self {
-        let mut targets = Vec::new();
-        for state in configs {
-            let client = Client::new(state);
-            targets.push(client);
-        }
-        let targets = leak!(targets);
-        Targets { targets }
-    }
-}
+use uuid::Uuid;
 
 pub struct CookieHash {
     targets: Targets,
-    targets_len: usize,
 }
 
 impl CookieHash {
     pub(crate) async fn new(configs: &[&'static WorkerConfig]) -> Self {
-        // Start the process of each config
         for config in configs {
             config.spawn_worker_task().await;
         }
         Self {
-            targets_len: configs.as_ref().len(),
             targets: Targets::new(configs),
         }
     }
-}
 
-fn calculate_hash(cookie_uuid: Uuid) -> u64 {
-    let mut hash_value = cookie_uuid.as_u128() as u64;
-    hash_value ^= hash_value >> 33;
-    hash_value = hash_value.wrapping_mul(0xff51afd7ed558ccd);
-    hash_value ^= hash_value >> 33;
-    hash_value = hash_value.wrapping_mul(0xc4ceb9fe1a85ec53);
-    hash_value ^= hash_value >> 33;
-
-    hash_value
-}
-
-fn hash_to_index(value: Uuid, length: usize) -> usize {
-    let hash = calculate_hash(value);
-    (hash % length as u64) as usize
-}
-
-// 50ms is the minimum backoff time for exponential backoff
-const BASE_BACKOFF: Duration = Duration::from_millis(1);
-
-const MAX_BACKOFF: Duration = Duration::from_millis(500);
-
-fn calculate_exponential_backoff(retries: u32) -> Duration {
-    (BASE_BACKOFF * 2u32.pow(retries)).min(MAX_BACKOFF)
-}
-
-impl LoadBalancingStrategy for CookieHash {
-    type Input = Uuid;
-    async fn entry(&self, id: Uuid) -> Client {
+    pub(crate) async fn entry(&self, id: Uuid) -> Client {
         let mut retries = 0;
-        let index = hash_to_index(id, self.targets_len);
-        let client = self.targets.targets[index].clone();
+        let index = uuid_to_index(id, self.targets.len());
+        let client = self.targets.get(index);
         loop {
             if client.is_online() {
                 break client;
             }
 
-            let backoff = calculate_exponential_backoff(retries);
+            let backoff = exponential_backoff(retries, BASE_BACKOFF, Some(MAX_BACKOFF));
 
             log::debug!(
                 target: "faucet",
@@ -91,6 +44,11 @@ impl LoadBalancingStrategy for CookieHash {
         }
     }
 }
+
+// 1ms is the minimum backoff time for exponential backoff
+const BASE_BACKOFF: Duration = Duration::from_millis(1);
+
+const MAX_BACKOFF: Duration = Duration::from_millis(500);
 
 #[cfg(test)]
 mod tests {
@@ -108,7 +66,7 @@ mod tests {
         let mut counts = [0; 4];
 
         uuids.iter().for_each(|uuid| {
-            let index = hash_to_index(*uuid, 4);
+            let index = uuid_to_index(*uuid, 4);
             counts[index] += 1;
         });
 
@@ -131,7 +89,7 @@ mod tests {
         let mut counts = [0; 3];
 
         uuids.iter().for_each(|uuid| {
-            let index = hash_to_index(*uuid, 3);
+            let index = uuid_to_index(*uuid, 3);
             counts[index] += 1;
         });
 
@@ -152,7 +110,7 @@ mod tests {
         let mut counts = [0; 2];
 
         uuids.iter().for_each(|uuid| {
-            let index = hash_to_index(*uuid, 2);
+            let index = uuid_to_index(*uuid, 2);
             counts[index] += 1;
         });
 
@@ -169,7 +127,7 @@ mod tests {
             "127.0.0.1:9999",
             true,
         )));
-        let Targets { targets } = Targets::new(&[worker_state]);
+        let targets = Targets::new(&[worker_state]);
 
         assert_eq!(targets.len(), 1);
     }
@@ -181,23 +139,31 @@ mod tests {
             "127.0.0.1:9999",
             true,
         )));
-        let CookieHash {
-            targets,
-            targets_len,
-        } = CookieHash::new(&[worker_state]).await;
+        let CookieHash { targets } = CookieHash::new(&[worker_state]).await;
 
-        assert_eq!(targets.targets.len(), 1);
-        assert_eq!(targets_len, 1);
+        assert_eq!(targets.len(), 1);
 
         worker_state.wait_until_done().await;
     }
 
     #[test]
     fn test_calculate_exponential_backoff() {
-        assert_eq!(calculate_exponential_backoff(0), BASE_BACKOFF);
-        assert_eq!(calculate_exponential_backoff(1), BASE_BACKOFF * 2);
-        assert_eq!(calculate_exponential_backoff(2), BASE_BACKOFF * 4);
-        assert_eq!(calculate_exponential_backoff(3), BASE_BACKOFF * 8);
+        assert_eq!(
+            exponential_backoff(0, BASE_BACKOFF, Some(MAX_BACKOFF)),
+            BASE_BACKOFF
+        );
+        assert_eq!(
+            exponential_backoff(1, BASE_BACKOFF, Some(MAX_BACKOFF)),
+            BASE_BACKOFF * 2
+        );
+        assert_eq!(
+            exponential_backoff(2, BASE_BACKOFF, Some(MAX_BACKOFF)),
+            BASE_BACKOFF * 4
+        );
+        assert_eq!(
+            exponential_backoff(3, BASE_BACKOFF, Some(MAX_BACKOFF)),
+            BASE_BACKOFF * 8
+        );
     }
 
     #[tokio::test]

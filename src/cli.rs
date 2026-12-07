@@ -20,52 +20,24 @@ fn is_shiny(dir: &Path) -> bool {
     shiny_app.exists() || (shiny_ui.exists() && shiny_server.exists())
 }
 
-#[derive(clap::ValueEnum, Debug, Clone, Copy)]
-enum ServerType {
-    Plumber,
-    Shiny,
-    QuartoShiny,
-    Auto,
-}
+#[derive(Debug, Clone, Copy, Default)]
+struct ServerTypeArg(Option<WorkerType>);
 
-#[derive(clap::ValueEnum, Debug, Clone, Copy)]
-pub enum Strategy {
-    /// Sends requests to workers in a round-robin fashion.
-    RoundRobin,
-    /// Hashes the IP address of the client to determine which worker to send the request to.
-    IpHash,
-    /// Adds a cookie to the requests to identify the worker to send the
-    /// request to. This is useful for sticky sessions from within the same
-    /// network.
-    CookieHash,
-    /// Round-robin with RPS (Requests Per Second) scaling.
-    Rps,
-}
-
-impl From<Strategy> for load_balancing::Strategy {
-    fn from(value: Strategy) -> Self {
-        match value {
-            Strategy::RoundRobin => load_balancing::Strategy::RoundRobin,
-            Strategy::IpHash => load_balancing::Strategy::IpHash,
-            Strategy::CookieHash => load_balancing::Strategy::CookieHash,
-            Strategy::Rps => load_balancing::Strategy::Rps,
-        }
+impl clap::ValueEnum for ServerTypeArg {
+    fn value_variants<'a>() -> &'a [Self] {
+        static VARIANTS: [ServerTypeArg; 4] = [
+            ServerTypeArg(None),
+            ServerTypeArg(Some(WorkerType::Plumber)),
+            ServerTypeArg(Some(WorkerType::Shiny)),
+            ServerTypeArg(Some(WorkerType::QuartoShiny)),
+        ];
+        &VARIANTS
     }
-}
 
-#[derive(clap::ValueEnum, Debug, Clone, Copy)]
-pub enum IpFrom {
-    Client,
-    XForwardedFor,
-    XRealIp,
-}
-
-impl From<IpFrom> for load_balancing::IpExtractor {
-    fn from(value: IpFrom) -> Self {
-        match value {
-            IpFrom::Client => load_balancing::IpExtractor::ClientAddr,
-            IpFrom::XForwardedFor => load_balancing::IpExtractor::XForwardedFor,
-            IpFrom::XRealIp => load_balancing::IpExtractor::XRealIp,
+    fn to_possible_value(&self) -> Option<clap::builder::PossibleValue> {
+        match self.0 {
+            None => Some(clap::builder::PossibleValue::new("auto")),
+            Some(worker_type) => worker_type.to_possible_value(),
         }
     }
 }
@@ -84,12 +56,13 @@ pub struct StartArgs {
     pub workers: usize,
 
     /// The load balancing strategy to use.
-    #[arg(short, long, env = "FAUCET_STRATEGY", default_value = "round-robin")]
-    pub strategy: Strategy,
+    /// Defaults to `round-robin` for Plumber and `cookie-hash` for Shiny.
+    #[arg(short, long, env = "FAUCET_STRATEGY", default_value = None)]
+    pub strategy: Option<load_balancing::Strategy>,
 
     /// The type of workers to spawn.
     #[arg(short, long, env = "FAUCET_TYPE", default_value = "auto")]
-    type_: ServerType,
+    type_: ServerTypeArg,
 
     /// The directory to spawn workers in.
     /// Defaults to the current directory.
@@ -154,7 +127,7 @@ pub struct Args {
     /// The IP address to extract from.
     /// Defaults to client address.
     #[arg(short, long, env = "FAUCET_IP_FROM", default_value = "client")]
-    pub ip_from: IpFrom,
+    pub ip_from: load_balancing::IpExtractor,
 
     /// Command, path, or executable to run Rscript.
     #[arg(long, short, env = "FAUCET_RSCRIPT", default_value = "Rscript")]
@@ -183,11 +156,9 @@ pub struct Args {
 
 impl StartArgs {
     pub fn server_type(&self) -> WorkerType {
-        match self.type_ {
-            ServerType::Plumber => WorkerType::Plumber,
-            ServerType::Shiny => WorkerType::Shiny,
-            ServerType::QuartoShiny => WorkerType::QuartoShiny,
-            ServerType::Auto => {
+        match self.type_.0 {
+            Some(worker_type) => worker_type,
+            None => {
                 if is_plumber(&self.dir) {
                     WorkerType::Plumber
                 } else if is_shiny(&self.dir) {

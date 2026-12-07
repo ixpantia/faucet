@@ -122,11 +122,12 @@ El número de procesos de trabajo a generar. En una carga de trabajo limitada po
 
 - CLI: `--strategy` o `-s`
 - Entorno: `FAUCET_STRATEGY`
-- Predeterminado: `round-robin`
+- Predeterminado: `round-robin` para `plumber`, `cookie-hash` para `shiny` y `quarto-shiny`
 - Valores posibles:
   - `round-robin`
   - `ip-hash`
   - `cookie-hash`
+  - `rps`
 
 La estrategia a utilizar para el balanceo de carga. La estrategia que elijas depende de tu carga de trabajo.
 
@@ -140,13 +141,31 @@ Si un worker muere, las solicitudes que se estaban enrutando continuarán hacia 
 
 #### IP Hash
 
-IP Hash es una estrategia más compleja que garantiza que las solicitudes del mismo cliente se dirijan al mismo worker. Esto es útil para servidores con estado, como las aplicaciones Shiny. IP Hash se aplica en las aplicaciones Shiny si la estrategia se establece en `auto`.
+IP Hash es una estrategia más compleja que garantiza que las solicitudes del mismo cliente se dirijan al mismo worker. Esto es útil para servidores con estado, como las aplicaciones Shiny.
 
 Si un worker muere, las solicitudes se retendrán hasta que el worker vuelva a estar en línea. Esto significa que la latencia puede aumentar si un worker muere.
 
 #### Cookie Hash
 
-Cookie Hash utiliza una cookie para identificar al worker al que se debe enviar la solicitud. Esto es útil para sesiones persistentes (sticky sessions) desde la misma red, incluso si los clientes están detrás de un NAT o comparten la misma dirección IP.
+Cookie Hash utiliza una cookie para identificar al worker al que se debe enviar la solicitud. Esto es útil para sesiones persistentes (sticky sessions) desde la misma red, incluso si los clientes están detrás de un NAT o comparten la misma dirección IP. Es la estrategia predeterminada para aplicaciones Shiny y Quarto Shiny.
+
+#### RPS
+
+RPS monitorea la tasa de solicitudes de cada worker y arranca o detiene procesos
+según la carga. El umbral se configura con `--max-rps`. Esta estrategia es útil
+para APIs de Plumber con tráfico variable, pero la primera solicitud después de
+detener un worker puede ser más lenta porque el proceso R debe iniciarse. Para
+aplicaciones Shiny y Quarto Shiny, faucet usa `ip-hash` en su lugar, ya que
+necesitan sesiones persistentes.
+
+### Max RPS (umbral de autoescalado RPS)
+
+- CLI: `--max-rps`
+- Entorno: `FAUCET_MAX_RPS`
+- Predeterminado: `10`
+
+El máximo de solicitudes por segundo por worker antes de que la estrategia `rps`
+intente iniciar otro worker. Solo se usa cuando `--strategy` es `rps`.
 
 ### Type (Tipo de servidor)
 
@@ -176,11 +195,11 @@ Ejecuta el servidor como una API de Plumber. La estrategia predeterminada es `ro
 
 #### Shiny
 
-Ejecuta el servidor como una aplicación Shiny. La estrategia predeterminada es `ip-hash`.
+Ejecuta el servidor como una aplicación Shiny. La estrategia predeterminada es `cookie-hash`.
 
 #### Quarto Shiny
 
-Ejecuta el servidor como una aplicación Quarto Shiny. La estrategia predeterminada es `ip-hash`. Requiere la opción `--qmd` para especificar el documento Quarto.
+Ejecuta el servidor como una aplicación Quarto Shiny. La estrategia predeterminada es `cookie-hash`. Requiere la opción `--qmd` para especificar el documento Quarto.
 
 ### Directory (Directorio de trabajo)
 

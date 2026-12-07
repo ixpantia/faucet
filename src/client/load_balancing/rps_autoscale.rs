@@ -1,8 +1,10 @@
 use rand::Rng;
 use tokio::sync::Mutex;
 
-use super::LoadBalancingStrategy;
-use crate::client::{worker::WorkerConfig, Client};
+use super::targets::Targets as ClientTargets;
+use super::WorkerConfig;
+use crate::client::Client;
+use crate::leak;
 use std::net::IpAddr;
 
 struct RequestCounter {
@@ -13,8 +15,14 @@ struct RequestCounter {
     pub max_rps: f64,
 }
 
+#[cfg(not(test))]
 const WINDOW_SIZE: f64 = 10.0; // seconds
+#[cfg(test)]
+const WINDOW_SIZE: f64 = 0.1; // seconds
+#[cfg(not(test))]
 const BIG_RESET_WINDOW_SIZE: f64 = 30.0; // seconds
+#[cfg(test)]
+const BIG_RESET_WINDOW_SIZE: f64 = 0.25; // seconds
 
 impl RequestCounter {
     fn new(max_rps: f64) -> Self {
@@ -81,16 +89,12 @@ const WAIT_TIME_UNTIL_RETRY: std::time::Duration = std::time::Duration::from_mil
 
 impl Targets {
     fn new(configs: &[&'static WorkerConfig], max_rps: f64) -> Self {
-        let mut targets_vec = Vec::new();
-        let mut request_counters_vec = Vec::new();
-        for config in configs {
-            let client = Client::new(config);
-            targets_vec.push(client);
-            request_counters_vec.push(Mutex::new(RequestCounter::new(max_rps)));
-        }
-        let targets = Box::leak(targets_vec.into_boxed_slice()) as &'static [Client];
-        let request_counter_static_slice = Box::leak(request_counters_vec.into_boxed_slice())
-            as &'static [Mutex<RequestCounter>];
+        let clients = ClientTargets::new(configs);
+        let targets = clients.as_slice();
+        let request_counters = (0..targets.len())
+            .map(|_| Mutex::new(RequestCounter::new(max_rps)))
+            .collect::<Vec<_>>();
+        let request_counter: &'static [Mutex<RequestCounter>] = leak!(request_counters);
 
         let request_per_second_calculator_handle = tokio::spawn(async move {
             let mut last_big_reset_time = std::time::Instant::now();
@@ -105,7 +109,7 @@ impl Targets {
                 }
 
                 for i in 0..targets.len() {
-                    let mut rc_guard = request_counter_static_slice[i].lock().await;
+                    let mut rc_guard = request_counter[i].lock().await;
                     let calculated_rps = rc_guard.set_new_window();
 
                     if calculated_rps > rc_guard.max_rps {
@@ -165,15 +169,16 @@ impl Targets {
         });
         Targets {
             targets,
-            request_counter: request_counter_static_slice,
+            request_counter,
             _request_counter_calculator_handle: request_per_second_calculator_handle,
         }
     }
+    fn len(&self) -> usize {
+        self.targets.len()
+    }
     fn get(&self, index: usize) -> (Client, &'static Mutex<RequestCounter>) {
-        (
-            self.targets[index % self.targets.len()].clone(),
-            &self.request_counter[index % self.targets.len()],
-        )
+        let index = index % self.targets.len();
+        (self.targets[index].clone(), &self.request_counter[index])
     }
 }
 
@@ -183,12 +188,8 @@ pub struct RpsAutoscale {
 
 impl RpsAutoscale {
     pub(crate) async fn new(configs: &[&'static WorkerConfig], max_rps: f64) -> Self {
-        // Spawn initial worker tasks as per configs
         for config in configs {
-            if config.is_online.load(std::sync::atomic::Ordering::SeqCst) {
-                // If configured to be initially online
-                config.spawn_worker_task().await;
-            }
+            config.spawn_worker_task().await;
         }
         Self {
             targets: Targets::new(configs, max_rps),
@@ -196,10 +197,9 @@ impl RpsAutoscale {
     }
 }
 
-impl LoadBalancingStrategy for RpsAutoscale {
-    type Input = IpAddr;
-    async fn entry(&self, _ip: IpAddr) -> Client {
-        let len = self.targets.targets.len();
+impl RpsAutoscale {
+    pub(crate) async fn entry(&self, _ip: IpAddr) -> Client {
+        let len = self.targets.len();
         if len == 0 {
             panic!("RpsAutoscale called with no targets!");
         }
@@ -359,13 +359,17 @@ mod tests {
 
         let autoscale = RpsAutoscale::new(&[config0, config1], 10.0).await;
 
+        // RPS starts every worker at boot. Simulate an idle-stopped worker so
+        // the background task can start it again after the overload.
+        *config1.handle.lock().await = None;
+
         {
             let rc0_mutex = &autoscale.targets.request_counter[0];
             let mut rc0_guard = rc0_mutex.lock().await;
             rc0_guard.current_window = (rc0_guard.max_rps + 1.0) * WINDOW_SIZE;
         }
 
-        let wait_duration = Duration::from_secs_f64(WINDOW_SIZE + 2.0);
+        let wait_duration = Duration::from_secs_f64(WINDOW_SIZE + 0.4);
         tokio::time::sleep(wait_duration).await;
 
         let config1_handle_lock = config1.handle.lock().await;
@@ -398,7 +402,7 @@ mod tests {
             notification_clone.notify_one();
         });
 
-        let wait_duration = Duration::from_secs_f64(BIG_RESET_WINDOW_SIZE + WINDOW_SIZE + 5.0); // e.g., 30s + 10s + 5s = 45s
+        let wait_duration = Duration::from_secs_f64(BIG_RESET_WINDOW_SIZE + WINDOW_SIZE * 5.0);
 
         log::debug!(target: "faucet_test", "Waiting for {:?} for idle shutdown test on target {}", wait_duration, config0.target);
 

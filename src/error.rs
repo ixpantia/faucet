@@ -70,6 +70,8 @@ pub enum FaucetError {
     MissingArgument(&'static str),
     #[error("Route '{0}' is duplicated")]
     DuplicateRoute(String),
+    #[error("Unable to parse router config: {0}")]
+    RouterConfig(#[from] toml::de::Error),
     #[error("Utf8 Coding error: {0}")]
     Utf8Coding(String),
     #[error("Buffer Capacity: {0}")]

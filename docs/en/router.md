@@ -66,9 +66,13 @@ app_dir = "source" # Looks for ./apps/my_shiny_app/source/app.R
 workers = 2
 
 # The load balancing strategy for this application.
-# (Optional, defaults depend on application type: "ip-hash" for shiny/quarto-shiny, "round-robin" for plumber)
-# Possible values: "round-robin", "ip-hash", "cookie-hash"
+# (Optional, defaults depend on application type: "cookie-hash" for shiny/quarto-shiny, "round-robin" for plumber)
+# Possible values: "round-robin", "ip-hash", "cookie-hash", "rps"
 strategy = "ip-hash"
+
+# Maximum requests per second per worker for the "rps" strategy.
+# (Optional, defaults to 10)
+# max_rps = 10.0
 
 # Path to the Quarto document (.qmd file), required if server_type is "quarto-shiny".
 # The path should be relative to `workdir` or an absolute path.
@@ -84,10 +88,11 @@ strategy = "ip-hash"
 *   `app_dir` (String, Optional): A subdirectory within `workdir` that contains the application's main file (e.g., `app.R` for Shiny, `plumber.R` for Plumber). For example, if `workdir = "./my_app_collection"` and `app_dir = "specific_app_src"`, Faucet will look for `./my_app_collection/specific_app_src/app.R`. If the main file is directly in `workdir`, you can omit this or use `app_dir = "."`.
 *   `workers` (Integer, Required): The number of R worker processes to launch for this specific route. Must be a positive integer.
 *   `strategy` (String, Optional): The load balancing strategy for this route.
-    *   For `shiny` and `quarto-shiny` apps, `ip-hash` is generally recommended and is the default to ensure session persistence.
+    *   For `shiny` and `quarto-shiny` apps, `cookie-hash` is the default and `ip-hash` is also a valid choice for session persistence.
     *   For `plumber` APIs, `round-robin` is the default.
-    *   Available options: `round-robin`, `ip-hash`, `cookie-hash`.
+    *   Available options: `round-robin`, `ip-hash`, `cookie-hash`, `rps`.
 *   `qmd` (String, Optional): If `server_type` is `quarto-shiny`, this field is required and must specify the path to the `.qmd` file. This path is typically relative to `workdir`.
+*   `max_rps` (Float, Optional): Maximum requests per second per worker for the `rps` strategy. Defaults to `10.0`.
 
 **Important:** Each `route` value in the configuration file must be unique. Duplicate routes will cause Faucet to exit with an error on startup.
 

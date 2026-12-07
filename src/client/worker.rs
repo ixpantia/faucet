@@ -20,15 +20,19 @@ use tokio::{
 use tokio_stream::StreamExt;
 use tokio_util::codec::{FramedRead, LinesCodec};
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Deserialize)]
+#[derive(
+    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, clap::ValueEnum, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum WorkerType {
-    #[serde(alias = "plumber", alias = "Plumber")]
+    #[serde(alias = "Plumber")]
     Plumber,
-    #[serde(alias = "shiny", alias = "Shiny")]
+    #[serde(alias = "Shiny")]
     Shiny,
-    #[serde(alias = "quarto-shiny", alias = "QuartoShiny", alias = "quarto_shiny")]
+    #[serde(alias = "QuartoShiny", alias = "quarto-shiny")]
     QuartoShiny,
     #[cfg(test)]
+    #[value(skip)]
     Dummy,
 }
 

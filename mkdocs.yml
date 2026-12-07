@@ -55,4 +55,4 @@ extra_css:
   - stylesheets/extra.css
 
 extra:
-  FAUCET_VERSION: v2.1.0
+  FAUCET_VERSION: v2.1.1

@@ -3,6 +3,7 @@ pub use logging::{logger, HttpLogData, LogOption};
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 pub mod onion;
 mod router;
+mod serve;
 mod service;
 use crate::{
     client::{
@@ -14,16 +15,15 @@ use crate::{
     leak,
     shutdown::ShutdownSignal,
 };
-use hyper::{body::Incoming, server::conn::http1, service::service_fn, Request};
-use hyper_util::rt::TokioIo;
+use hyper::body::Incoming;
 use onion::{Service, ServiceBuilder};
+use serve::serve;
 use service::{AddStateLayer, ProxyService};
 use std::{
     ffi::{OsStr, OsString},
     net::SocketAddr,
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    pin::pin,
     sync::Arc,
 };
 use tokio::net::TcpListener;
@@ -234,75 +234,16 @@ impl FaucetServerConfig {
         shutdown: &'static ShutdownSignal,
         websocket_config: &'static WebSocketConfig,
     ) -> FaucetResult<()> {
-        let mut workers = WorkerConfigs::new(self.clone(), shutdown).await?;
-        let load_balancer = LoadBalancer::new(
-            self.strategy,
-            self.extractor,
-            &workers.workers,
-            self.max_rps,
-        )
-        .await?;
         let bind = self.bind.ok_or(FaucetError::MissingArgument("bind"))?;
 
-        let load_balancer = load_balancer.clone();
-        let service = Arc::new(
-            ServiceBuilder::new(ProxyService {
-                shutdown,
-                websocket_config,
-            })
-            .layer(logging::LogLayer {})
-            .layer(AddStateLayer::new(load_balancer))
-            .build(),
-        );
-
-        // Bind to the port and listen for incoming TCP connections
+        // Bind before spawning workers so a bad address does not leave orphan
+        // worker tasks behind.
         let listener = TcpListener::bind(bind).await?;
         log::info!(target: "faucet", "Listening on http://{bind}");
-        let main_loop = || async {
-            loop {
-                match listener.accept().await {
-                    Err(e) => {
-                        log::error!(target: "faucet", "Unable to accept TCP connection: {e}");
-                        return;
-                    }
-                    Ok((tcp, client_addr)) => {
-                        let tcp = TokioIo::new(tcp);
-                        log::debug!(target: "faucet", "Accepted TCP connection from {client_addr}");
 
-                        let service = service.clone();
+        let (service, mut workers) = self.build_service(shutdown, websocket_config).await?;
 
-                        tokio::task::spawn(async move {
-                            let mut conn = http1::Builder::new()
-                                .half_close(true)
-                                .serve_connection(
-                                    tcp,
-                                    service_fn(|req: Request<Incoming>| {
-                                        service.call(req, Some(client_addr.ip()))
-                                    }),
-                                )
-                                .with_upgrades();
-
-                            let conn = pin!(&mut conn);
-
-                            tokio::select! {
-                                result = conn => {
-                                    if let Err(e) = result {
-                                        log::error!(target: "faucet", "Connection error: {e:?}");
-                                    }
-                                }
-                                _ = shutdown.wait() => ()
-                            }
-                        });
-                    }
-                };
-            }
-        };
-
-        // Race the shutdown vs the main loop
-        tokio::select! {
-            _ = shutdown.wait() => (),
-            _ = main_loop() => (),
-        }
+        let result = serve(listener, service, shutdown).await;
 
         log::debug!("Main loop ended!");
 
@@ -313,9 +254,18 @@ impl FaucetServerConfig {
 
         log::debug!("All workers are finished!");
 
-        FaucetResult::Ok(())
+        result
     }
+
     pub async fn extract_service(
+        self,
+        shutdown: &'static ShutdownSignal,
+        websocket_config: &'static WebSocketConfig,
+    ) -> FaucetResult<(FaucetServerService, WorkerConfigs)> {
+        self.build_service(shutdown, websocket_config).await
+    }
+
+    async fn build_service(
         self,
         shutdown: &'static ShutdownSignal,
         websocket_config: &'static WebSocketConfig,
@@ -328,6 +278,7 @@ impl FaucetServerConfig {
             self.max_rps,
         )
         .await?;
+
         let service = Arc::new(
             ServiceBuilder::new(ProxyService {
                 shutdown,
@@ -363,5 +314,50 @@ impl Service<hyper::Request<Incoming>> for FaucetServerService {
         ip_addr: Option<std::net::IpAddr>,
     ) -> Result<Self::Response, Self::Error> {
         self.inner.call(req, ip_addr).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plumber_defaults_to_round_robin() {
+        assert_eq!(
+            determine_strategy(WorkerType::Plumber, None),
+            Strategy::RoundRobin
+        );
+    }
+
+    #[test]
+    fn shiny_and_quarto_default_to_cookie_hash() {
+        assert_eq!(
+            determine_strategy(WorkerType::Shiny, None),
+            Strategy::CookieHash
+        );
+        assert_eq!(
+            determine_strategy(WorkerType::QuartoShiny, None),
+            Strategy::CookieHash
+        );
+    }
+
+    #[test]
+    fn shiny_switches_round_robin_to_ip_hash() {
+        assert_eq!(
+            determine_strategy(WorkerType::Shiny, Some(Strategy::RoundRobin)),
+            Strategy::IpHash
+        );
+    }
+
+    #[test]
+    fn explicit_strategy_is_preserved() {
+        assert_eq!(
+            determine_strategy(WorkerType::Plumber, Some(Strategy::Rps)),
+            Strategy::Rps
+        );
+        assert_eq!(
+            determine_strategy(WorkerType::Shiny, Some(Strategy::IpHash)),
+            Strategy::IpHash
+        );
     }
 }

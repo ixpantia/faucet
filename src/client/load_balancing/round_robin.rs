@@ -1,61 +1,43 @@
-use super::LoadBalancingStrategy;
+use super::targets::Targets;
 use crate::client::{worker::WorkerConfig, Client};
-use std::{net::IpAddr, sync::atomic::AtomicUsize};
-
-struct Targets {
-    targets: &'static [Client],
-    index: AtomicUsize,
-}
+use std::{
+    net::IpAddr,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 // 500us is the time it takes for the round robin to move to the next target
 // in the unlikely event that the target is offline
 const WAIT_TIME_UNTIL_RETRY: std::time::Duration = std::time::Duration::from_micros(500);
 
-impl Targets {
-    fn new(configs: &[&'static WorkerConfig]) -> Self {
-        let mut targets = Vec::new();
-        for state in configs {
-            let client = Client::new(state);
-            targets.push(client);
-        }
-        let targets = Box::leak(targets.into_boxed_slice());
-        Targets {
-            targets,
-            index: AtomicUsize::new(0),
-        }
-    }
-    fn next(&self) -> Client {
-        let index = self.index.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.targets[index % self.targets.len()].clone()
-    }
-}
-
 pub struct RoundRobin {
     targets: Targets,
+    index: AtomicUsize,
 }
 
 impl RoundRobin {
     pub(crate) async fn new(configs: &[&'static WorkerConfig]) -> Self {
-        // Start the process of each config
         for config in configs {
             config.spawn_worker_task().await;
         }
         Self {
             targets: Targets::new(configs),
+            index: AtomicUsize::new(0),
         }
     }
-}
 
-impl LoadBalancingStrategy for RoundRobin {
-    type Input = IpAddr;
-    async fn entry(&self, _ip: IpAddr) -> Client {
-        let mut client = self.targets.next();
+    fn next(&self) -> Client {
+        let index = self.index.fetch_add(1, Ordering::SeqCst);
+        self.targets.get(index)
+    }
+
+    pub(crate) async fn entry(&self, _ip: IpAddr) -> Client {
+        let mut client = self.next();
         loop {
             if client.is_online() {
                 break client;
             }
             tokio::time::sleep(WAIT_TIME_UNTIL_RETRY).await;
-            client = self.targets.next();
+            client = self.next();
         }
     }
 }

@@ -7,11 +7,12 @@ Faucet allows you to configure the load balancing strategy using the `--strategy
 *   Round Robin
 *   IP Hash
 *   Cookie Hash
+*   RPS (Requests Per Second) autoscaling
 
 ## Default Strategies
 
 Faucet applies default strategies based on the application type if not explicitly specified:
-*   **Shiny and Quarto Shiny applications:** Default to `ip-hash` to ensure session persistence.
+*   **Shiny and Quarto Shiny applications:** Default to `cookie-hash` to ensure session persistence.
 *   **Plumber APIs:** Default to `round-robin` as they are often stateless.
 
 ## Common Features: Worker Health and Retries
@@ -94,6 +95,29 @@ This mechanism ensures the client is consistently directed to the same worker fo
 *   **Worker Failures:** Similar to IP Hash, if a worker designated by a cookie hash goes down, requests associated with that cookie hash will be held and retried against the *same* worker, potentially causing delays for affected users.
 *   **Initial Simultaneous Requests:** As noted in the Faucet source code, if a browser sends multiple *simultaneous* initial requests before the first `Set-Cookie` response is processed and returned by the browser, those initial requests might briefly hit different workers before settling on the one determined by the eventually set cookie. This is a minor edge case for most applications.
 
+## 4. RPS Autoscaling
+
+### Description
+
+The RPS strategy tracks the request rate of each worker and starts or stops
+worker processes as load changes. Workers are started on demand when a target is
+overloaded, and idle workers are stopped after a period without requests. The
+threshold is configured with `--max-rps` (default: `10` requests per second per
+worker).
+
+### Use Cases
+
+*   **Variable traffic:** Good for APIs that are idle most of the time but need
+    extra capacity during bursts.
+*   **Cost-sensitive deployments:** Reduces the number of running R processes
+    when demand is low.
+
+### Cons
+
+*   **Warm-up latency:** Starting an R process takes time, so the first request
+    after a worker has been stopped can be slower.
+*   **Less predictable:** The number of running workers changes at runtime.
+
 ---
 
-Choosing the right load balancing strategy in Faucet depends heavily on the specific requirements of your R application, particularly its statefulness, and your deployment environment (e.g., standalone vs. behind a reverse proxy). For Shiny and Quarto Shiny apps, `ip-hash` (default) or `cookie-hash` are generally recommended. For stateless Plumber APIs, `round-robin` (default) is often sufficient.
+Choosing the right load balancing strategy in Faucet depends heavily on the specific requirements of your R application, particularly its statefulness, and your deployment environment (e.g., standalone vs. behind a reverse proxy). For Shiny and Quarto Shiny apps, `cookie-hash` (default) or `ip-hash` are generally recommended. For stateless Plumber APIs, `round-robin` (default) is often sufficient.

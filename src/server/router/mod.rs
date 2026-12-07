@@ -1,14 +1,12 @@
 use std::{
-    collections::HashSet, ffi::OsStr, net::SocketAddr, num::NonZeroUsize, path::PathBuf, pin::pin,
-    sync::Arc,
+    collections::HashSet, ffi::OsStr, net::SocketAddr, num::NonZeroUsize, path::PathBuf, sync::Arc,
 };
 
-use hyper::{body::Incoming, server::conn::http1, service::service_fn, Request, Uri};
-use hyper_util::rt::TokioIo;
+use hyper::{body::Incoming, Uri};
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::{http::uri::PathAndQuery, protocol::WebSocketConfig};
 
-use super::{onion::Service, FaucetServerBuilder, FaucetServerService};
+use super::{onion::Service, serve::serve, FaucetServerBuilder, FaucetServerService};
 use crate::{
     client::{
         load_balancing::{IpExtractor, Strategy},
@@ -119,6 +117,11 @@ impl Service<hyper::Request<Incoming>> for RouterService {
 }
 
 impl RouterConfig {
+    pub fn from_file(path: impl AsRef<std::path::Path>) -> FaucetResult<Self> {
+        let contents = std::fs::read_to_string(path)?;
+        Ok(toml::from_str(&contents)?)
+    }
+
     async fn into_service(
         self,
         rscript: impl AsRef<OsStr>,
@@ -172,62 +175,22 @@ impl RouterConfig {
         shutdown: &'static ShutdownSignal,
         websocket_config: &'static WebSocketConfig,
     ) -> FaucetResult<()> {
+        // Bind before spawning workers so a bad address does not leave orphan
+        // worker tasks behind.
+        let listener = TcpListener::bind(addr).await?;
+        log::info!(target: "faucet", "Listening on http://{addr}");
+
         let (service, all_workers) = self
             .into_service(rscript, quarto, ip_from, shutdown, websocket_config)
             .await?;
-        // Bind to the port and listen for incoming TCP connections
-        let listener = TcpListener::bind(addr).await?;
-        log::info!(target: "faucet", "Listening on http://{addr}");
-        let main_loop = || async {
-            loop {
-                match listener.accept().await {
-                    Err(e) => {
-                        log::error!(target: "faucet", "Unable to accept TCP connection: {e}");
-                        return;
-                    }
-                    Ok((tcp, client_addr)) => {
-                        let tcp = TokioIo::new(tcp);
-                        log::debug!(target: "faucet", "Accepted TCP connection from {client_addr}");
 
-                        let service = service.clone();
-
-                        tokio::task::spawn(async move {
-                            let mut conn = http1::Builder::new()
-                                .serve_connection(
-                                    tcp,
-                                    service_fn(|req: Request<Incoming>| {
-                                        service.call(req, Some(client_addr.ip()))
-                                    }),
-                                )
-                                .with_upgrades();
-
-                            let conn = pin!(&mut conn);
-
-                            tokio::select! {
-                                result = conn => {
-                                    if let Err(e) = result {
-                                        log::error!(target: "faucet", "Connection error: {e:?}");
-                                    }
-                                }
-                                _ = shutdown.wait() => ()
-                            }
-                        });
-                    }
-                }
-            }
-        };
-
-        // Race the shutdown vs the main loop
-        tokio::select! {
-            _ = shutdown.wait() => (),
-            _ = main_loop() => (),
-        }
+        let result = serve(listener, service, shutdown).await;
 
         // Kill child process
         for w in all_workers.iter().flat_map(|ws| &ws.workers) {
             w.wait_until_done().await;
         }
 
-        FaucetResult::Ok(())
+        result
     }
 }

@@ -130,20 +130,13 @@ pub struct StateData {
     pub target: &'static str,
 }
 
-trait StateLogData: Send + Sync + 'static {
-    fn get_state_data(&self) -> StateData;
-}
-
-impl StateLogData for State {
+impl StateData {
     #[inline(always)]
-    fn get_state_data(&self) -> StateData {
-        let ip = self.remote_addr;
-        let worker_route = self.client.config.worker_route;
-        let target = self.client.config.target;
+    pub(crate) fn from_state(state: &State) -> Self {
         StateData {
-            ip,
-            worker_route,
-            target,
+            ip: state.remote_addr,
+            worker_route: state.client.config.worker_route,
+            target: state.client.config.target,
         }
     }
 }
@@ -215,15 +208,14 @@ impl HttpLogData {
 }
 
 #[inline(always)]
-async fn capture_log_data<Body, ResBody, Error, State: StateLogData>(
+async fn capture_log_data<Body, ResBody, Error>(
     inner: &impl Service<Request<Body>, Response = Response<ResBody>, Error = Error>,
     req: Request<Body>,
+    state_data: StateData,
 ) -> Result<(Response<ResBody>, HttpLogData), Error> {
     let start = time::Instant::now();
 
     // Extract request info for logging
-    let state = req.extensions().get::<State>().expect("State not found");
-    let state_data = state.get_state_data();
     let method = req.method().clone();
     let path = req.uri().clone();
     let version = req.version();
@@ -257,6 +249,7 @@ pub(super) struct LogService<S> {
 impl<S, Body, ResBody> Service<Request<Body>> for LogService<S>
 where
     S: Service<Request<Body>, Response = Response<ResBody>> + Send + Sync,
+    Body: Send,
 {
     type Error = S::Error;
     type Response = Response<ResBody>;
@@ -266,7 +259,13 @@ where
         req: Request<Body>,
         _: Option<IpAddr>,
     ) -> Result<Self::Response, Self::Error> {
-        let (res, log_data) = capture_log_data::<_, _, _, State>(&self.inner, req).await?;
+        let state_data = req
+            .extensions()
+            .get::<State>()
+            .map(StateData::from_state)
+            .expect("State not found");
+
+        let (res, log_data) = capture_log_data(&self.inner, req, state_data).await?;
 
         log_data.log();
 
@@ -291,19 +290,6 @@ mod tests {
 
     #[tokio::test]
     async fn log_capture() {
-        #[derive(Clone)]
-        struct MockState;
-
-        impl StateLogData for MockState {
-            fn get_state_data(&self) -> StateData {
-                StateData {
-                    ip: IpAddr::V4([127, 0, 0, 1].into()),
-                    target: "test",
-                    worker_route: None,
-                }
-            }
-        }
-
         struct Svc;
 
         impl Service<Request<()>> for Svc {
@@ -322,15 +308,18 @@ mod tests {
         let req = Request::builder()
             .method(Method::GET)
             .uri("https://example.com/")
-            .extension(MockState)
             .version(Version::HTTP_11)
             .header(hyper::header::USER_AGENT, "test")
             .body(())
             .unwrap();
 
-        let (_, log_data) = capture_log_data::<_, _, _, MockState>(&Svc, req)
-            .await
-            .unwrap();
+        let state_data = StateData {
+            ip: IpAddr::V4([127, 0, 0, 1].into()),
+            target: "test",
+            worker_route: None,
+        };
+
+        let (_, log_data) = capture_log_data(&Svc, req, state_data).await.unwrap();
 
         assert_eq!(log_data.state_data.ip, IpAddr::V4([127, 0, 0, 1].into()));
         assert_eq!(log_data.method, Method::GET);
