@@ -40,7 +40,7 @@ SELECT create_hypertable('faucet_http_events', by_range('time'));
 This step is specific to TimescaleDB and enhances its capabilities for handling large volumes of time-series data.
 
 
-> **Upgrading from an older version:** Previous versions also wrote structured application events to `faucet_log_events`. That table is no longer used and can be dropped.
+> **Upgrading from an older version:** Previous versions also shipped the `faucet` R logging package and wrote structured application events to `faucet_log_events`. Both have been removed. The table is no longer used and can be dropped. Use application `stdout`/`stderr` for logs; faucet still captures both.
 
 ## Enabling and Configuring Telemetry
 

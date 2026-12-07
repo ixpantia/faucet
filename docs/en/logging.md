@@ -46,6 +46,8 @@ Worker logs are divided into two components: `stdout` and `stderr`.
 level. The source is the worker who owns the underlying process. The message
 is the line of output from the process.
 
+> **Migration note:** The `faucet` R logging package and its structured event tracing are no longer available. Use application `stdout`/`stderr` for application logs; faucet still captures both.
+
 ## Filtering logs
 
 By default, faucet logs at the `INFO` level, which means that `ERROR`,
