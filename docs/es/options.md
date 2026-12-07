@@ -26,6 +26,12 @@ El host y el puerto al que se vinculará el servidor faucet. Si se ejecuta en un
 
 Cómo determinar la IP del cliente. Esto se utiliza para determinar la IP para la estrategia de IP Hash y para el registro de solicitudes HTTP. Si estás ejecutando faucet directamente para los usuarios finales, deberías usar `client`. Si estás ejecutando faucet detrás de un proxy inverso como _nginx_, deberías usar `x-forwarded-for` o `x-real-ip`.
 
+El valor del encabezado puede incluir un puerto, como lo envían algunos proxies
+(Azure App Service, por ejemplo): se aceptan `203.0.113.7:51234`,
+`[2001:db8::1]:443` y `[2001:db8::1]`. Una dirección IPv6 con puerto debe ir
+entre corchetes; `2001:db8::1:443` es por sí misma una dirección IPv6 válida y
+se interpreta como tal.
+
 > **Nota:** Si estás ejecutando faucet detrás de un proxy inverso, asegúrate de establecer correctamente la cabecera `X-Forwarded-For` o `X-Real-IP` en la configuración de tu proxy inverso.
 
 ### Rscript (Definir un binario/ejecutable `Rscript` personalizado)
