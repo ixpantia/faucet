@@ -195,12 +195,25 @@ impl FaucetError {
     pub fn unknown(s: impl ToString) -> Self {
         Self::Unknown(s.to_string())
     }
+
+    /// HTTP status returned to the client when this error is answered.
+    ///
+    /// Malformed input from the client (a bad proxy header, a missing query
+    /// parameter, ...) is a `400 Bad Request`; anything else is reported as a
+    /// server error, since the client cannot do anything about it.
+    pub fn status_code(&self) -> hyper::StatusCode {
+        match self {
+            Self::BadRequest(_) => hyper::StatusCode::BAD_REQUEST,
+            _ => hyper::StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
 }
 
 impl From<FaucetError> for hyper::Response<ExclusiveBody> {
     fn from(val: FaucetError) -> Self {
+        let status = val.status_code();
         let mut resp = hyper::Response::new(ExclusiveBody::plain_text(val.to_string()));
-        *resp.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
+        *resp.status_mut() = status;
         resp
     }
 }
@@ -313,5 +326,19 @@ mod tests {
         let err = FaucetError::unknown("test");
         let resp: hyper::Response<ExclusiveBody> = err.into();
         assert_eq!(resp.status(), hyper::StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[test]
+    fn test_bad_request_maps_to_400() {
+        let err = FaucetError::BadRequest(BadRequestReason::InvalidHeader("X-Forwarded-For"));
+        assert_eq!(err.status_code(), hyper::StatusCode::BAD_REQUEST);
+        let resp: hyper::Response<ExclusiveBody> = err.into();
+        assert_eq!(resp.status(), hyper::StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn test_non_bad_request_maps_to_500() {
+        let err = FaucetError::unknown("test");
+        assert_eq!(err.status_code(), hyper::StatusCode::INTERNAL_SERVER_ERROR);
     }
 }
