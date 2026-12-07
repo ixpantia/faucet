@@ -124,54 +124,6 @@ for all connections to close before shutting down.
 Maximum size of a WebSocket message. This is useful for DDOS prevention.
 If not set, there is no size limit.
 
-### Telemetry: PostgreSQL Connection String
-
-- CLI: `--pg-con-string`
-- Environment: `FAUCET_TELEMETRY_POSTGRES_STRING`
-- Default: `None`
-
-Connection string to a PostgreSQL database for saving HTTP events. If provided,
-faucet will attempt to log HTTP events to this database.
-
-### Telemetry: Namespace
-
-- CLI: `--telemetry-namespace`
-- Environment: `FAUCET_TELEMETRY_NAMESPACE`
-- Default: `faucet`
-
-Namespace under which HTTP events are saved in PostgreSQL.
-
-### Telemetry: Version
-
-- CLI: `--telemetry-version`
-- Environment: `FAUCET_TELEMETRY_VERSION`
-- Default: `None`
-
-Represents the source code version of the service being run. This is useful for
-filtering telemetry data.
-
-### Telemetry: PostgreSQL SSL Certificate
-
-- CLI: `--pg-sslcert`
-- Environment: `FAUCET_TELEMETRY_POSTGRES_SSLCERT`
-- Default: `None`
-
-Path to a CA certificate file for verifying the PostgreSQL server when using SSL/TLS. Required if `--pg-sslmode` is set to `verify-ca` or `verify-full`. The certificate should be in PEM or DER format.
-
-### Telemetry: PostgreSQL SSL Mode
-
-- CLI: `--pg-sslmode`
-- Environment: `FAUCET_TELEMETRY_POSTGRES_SSLMODE`
-- Default: `prefer`
-- Possible values:
-  - `disable`
-  - `prefer`
-  - `require`
-  - `verify-ca`
-  - `verify-full`
-
-Controls the SSL/TLS behavior for the PostgreSQL connection. If set to `verify-ca` or `verify-full`, a CA certificate must be provided via `--pg-sslcert` or `FAUCET_TELEMETRY_POSTGRES_SSLCERT`.
-
 ## `start` Subcommand Options
 
 These options are specific to the `start` subcommand, used for running a standard faucet server.

@@ -5,7 +5,6 @@ pub mod global_conn;
 pub(crate) mod networking;
 pub mod server;
 pub mod shutdown;
-pub mod telemetry;
 
 #[macro_export]
 macro_rules! leak {

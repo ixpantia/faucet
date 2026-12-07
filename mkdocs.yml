@@ -30,7 +30,6 @@ plugins:
             - faucet in Containers: in_containers.md
             - Logging: logging.md
             - With Reverse Proxy: reverse_proxy.md
-            - Telemetry: telemetry.md
             - Examples: examples.md
             - FAQ: faq.md
         - locale: es
@@ -46,7 +45,6 @@ plugins:
             - faucet en Contenedores: in_containers.md
             - Logging: logging.md
             - Con Proxy Inverso: reverse_proxy.md
-            - Telemetría: telemetry.md
             - Ejemplos: examples.md
 
 markdown_extensions:
@@ -57,4 +55,4 @@ extra_css:
   - stylesheets/extra.css
 
 extra:
-  FAUCET_VERSION: v1.2.0
+  FAUCET_VERSION: v2.1.0

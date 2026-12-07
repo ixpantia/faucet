@@ -151,8 +151,7 @@ where
         // https://www.rfc-editor.org/rfc/rfc6648
         req.headers_mut()
             .insert("Faucet-Request-Uuid", uuid_to_header_value(state.uuid));
-        
- 
+
         let valid_cookies = req
             .headers()
             .get_all("Cookie")
@@ -175,7 +174,7 @@ where
 
         if let Ok(header_value) = HeaderValue::from_str(&all_cookies) {
             req.headers_mut().insert("Cookie", header_value);
-        }       
+        }
 
         req.extensions_mut().insert(state);
         let mut resp = self.inner.call(req, Some(remote_addr)).await;
@@ -185,7 +184,6 @@ where
                 add_lb_cookie_to_resp(resp, lb_cookie);
             }
         }
-
 
         resp
     }

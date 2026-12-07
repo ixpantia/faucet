@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### ⚠️ Breaking Changes
+
+- Removes PostgreSQL telemetry (`faucet_http_events`) and all `--pg-*` / `--telemetry-*` options. Use Shiny's OpenTelemetry support or an external collector instead.
+- Removes the `faucet` R logging package and structured application event telemetry. The `faucet_log_events` table is no longer created or written to, and existing deployments can drop it. Use application `stdout`/`stderr` for logs; faucet still captures both.
 ## [2.1.1] - 2026-06-23
 
 ### 🐛 Bug Fixes

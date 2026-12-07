@@ -118,8 +118,8 @@ To better explain the configuration, we have an example repository called [fauce
 │   faucet-router-example.Rproj
 │   frouter.toml
 │   README.md
-│   
-│   
+│
+│
 │   app.R
 │
 ├───sliders
@@ -132,12 +132,11 @@ To better explain the configuration, we have an example repository called [fauce
 │
 ├───qmd
 │   │   old_faithful.qmd
-│
 ```
 
 Example `frouter.toml`:
 
-```sh
+```toml
 # By default, the `workdir` and `app_dir`
 # is `.` (Here). If not specified,
 # runs the application in the current directory.
