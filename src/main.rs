@@ -42,10 +42,10 @@ pub async fn main() -> FaucetResult<()> {
             log::info!(target: "faucet", "Building the faucet server...");
 
             FaucetServerBuilder::new()
-                .strategy(Some(start_args.strategy.into()))
+                .strategy(start_args.strategy)
                 .workers(start_args.workers)
                 .server_type(start_args.server_type())
-                .extractor(cli_args.ip_from.into())
+                .extractor(cli_args.ip_from)
                 .bind(cli_args.host.parse()?)
                 .workdir(start_args.dir)
                 .rscript(cli_args.rscript)
@@ -58,14 +58,13 @@ pub async fn main() -> FaucetResult<()> {
                 .await?;
         }
         Commands::Router(router_args) => {
-            let config: RouterConfig =
-                toml::from_str(&std::fs::read_to_string(router_args.conf).unwrap()).unwrap();
+            let config = RouterConfig::from_file(&router_args.conf)?;
 
             config
                 .run(
                     cli_args.rscript,
                     cli_args.quarto,
-                    cli_args.ip_from.into(),
+                    cli_args.ip_from,
                     cli_args.host.parse()?,
                     shutdown_signal,
                     websocket_config,

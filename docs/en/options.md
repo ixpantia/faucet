@@ -142,11 +142,12 @@ to a higher number.
 
 - CLI: `--strategy` or `-s`
 - Environment: `FAUCET_STRATEGY`
-- Default: `round-robin`
+- Default: `round-robin` for `plumber`, `cookie-hash` for `shiny` and `quarto-shiny`
 - Possible values:
   - `round-robin`
   - `ip-hash`
   - `cookie-hash`
+  - `rps`
 
 The strategy to use for load balancing. Which strategy you choose depends on your
 workload.
@@ -168,7 +169,7 @@ worker that is alive.
 
 IP Hash is a more complex strategy that guarantees that requests from the same client
 will be routed to the same worker. This is useful for stateful servers, such as Shiny
-apps. IP Hash is enforced on Shiny apps if the strategy is set to `auto`.
+apps.
 
 If a worker dies, the requests will be held until the worker is back online. This means
 that latency may increase if a worker dies.
@@ -177,7 +178,26 @@ that latency may increase if a worker dies.
 
 Cookie Hash uses a cookie to identify the worker to send the request to. This is
 useful for sticky sessions from within the same network, even if clients are behind
-a NAT or share the same IP address.
+a NAT or share the same IP address. This is the default strategy for Shiny and
+Quarto Shiny applications.
+
+#### RPS
+
+RPS tracks the request rate of each worker and starts or stops worker processes
+based on load. The threshold is set with `--max-rps`. This strategy is useful for
+Plumber APIs with variable traffic, but the first request after a worker has been
+stopped may be slower because the R process has to start. For Shiny and Quarto
+Shiny applications faucet falls back to `ip-hash`, since those apps need sticky
+sessions.
+
+### Max RPS (RPS autoscaling threshold)
+
+- CLI: `--max-rps`
+- Environment: `FAUCET_MAX_RPS`
+- Default: `10`
+
+The maximum requests per second per worker before the `rps` strategy tries to
+start another worker. Only used when `--strategy` is `rps`.
 
 ### Type (Type of server)
 
@@ -209,11 +229,11 @@ Runs the server as a Plumber API. The default strategy is `round-robin`.
 
 #### Shiny
 
-Runs the server as a Shiny app. The default strategy is `ip-hash`.
+Runs the server as a Shiny app. The default strategy is `cookie-hash`.
 
 #### Quarto Shiny
 
-Runs the server as a Quarto Shiny app. The default strategy is `ip-hash`.
+Runs the server as a Quarto Shiny app. The default strategy is `cookie-hash`.
 Requires the `--qmd` option to specify the Quarto document.
 
 ### Directory (Working directory)

@@ -2,11 +2,14 @@ use crate::error::{BadRequestReason, FaucetError, FaucetResult};
 use hyper::{http::HeaderValue, Request};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
-#[serde(rename = "snake_case")]
+#[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum IpExtractor {
+    #[value(name = "client")]
     ClientAddr,
+    #[value(name = "x-forwarded-for")]
     XForwardedFor,
+    #[value(name = "x-real-ip")]
     XRealIp,
 }
 

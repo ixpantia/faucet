@@ -1,82 +1,35 @@
-use super::LoadBalancingStrategy;
+use super::backoff::exponential_backoff;
+use super::hash::ip_to_index;
+use super::targets::Targets;
 use super::WorkerConfig;
 use crate::client::Client;
-use crate::leak;
 use std::net::IpAddr;
 use std::time::Duration;
 
-struct Targets {
-    targets: &'static [Client],
-}
-
-impl Targets {
-    fn new(configs: &[&'static WorkerConfig]) -> Self {
-        let mut targets = Vec::new();
-        for state in configs {
-            let client = Client::new(state);
-            targets.push(client);
-        }
-        let targets = leak!(targets);
-        Targets { targets }
-    }
-}
-
 pub struct IpHash {
     targets: Targets,
-    targets_len: usize,
 }
 
 impl IpHash {
     pub(crate) async fn new(configs: &[&'static WorkerConfig]) -> Self {
-        // Start the process of each config
         for config in configs {
             config.spawn_worker_task().await;
         }
         Self {
-            targets_len: configs.as_ref().len(),
             targets: Targets::new(configs),
         }
     }
-}
 
-fn calculate_hash(ip: IpAddr) -> u64 {
-    let mut hash_value = match ip {
-        IpAddr::V4(ip) => ip.to_bits() as u64,
-        IpAddr::V6(ip) => ip.to_bits() as u64,
-    };
-    hash_value ^= hash_value >> 33;
-    hash_value = hash_value.wrapping_mul(0xff51afd7ed558ccd);
-    hash_value ^= hash_value >> 33;
-    hash_value = hash_value.wrapping_mul(0xc4ceb9fe1a85ec53);
-    hash_value ^= hash_value >> 33;
-
-    hash_value
-}
-
-fn hash_to_index(value: IpAddr, length: usize) -> usize {
-    let hash = calculate_hash(value);
-    (hash % length as u64) as usize
-}
-
-// 50ms is the minimum backoff time for exponential backoff
-const BASE_BACKOFF: Duration = Duration::from_millis(50);
-
-fn calculate_exponential_backoff(retries: u32) -> Duration {
-    BASE_BACKOFF * 2u32.pow(retries)
-}
-
-impl LoadBalancingStrategy for IpHash {
-    type Input = IpAddr;
-    async fn entry(&self, ip: IpAddr) -> Client {
+    pub(crate) async fn entry(&self, ip: IpAddr) -> Client {
         let mut retries = 0;
-        let index = hash_to_index(ip, self.targets_len);
-        let client = self.targets.targets[index].clone();
+        let index = ip_to_index(ip, self.targets.len());
+        let client = self.targets.get(index);
         loop {
             if client.is_online() {
                 break client;
             }
 
-            let backoff = calculate_exponential_backoff(retries);
+            let backoff = exponential_backoff(retries, BASE_BACKOFF, None);
 
             log::debug!(
                 target: "faucet",
@@ -91,6 +44,9 @@ impl LoadBalancingStrategy for IpHash {
         }
     }
 }
+
+// 50ms is the minimum backoff time for exponential backoff
+const BASE_BACKOFF: Duration = Duration::from_millis(50);
 
 #[cfg(test)]
 mod tests {
@@ -113,7 +69,7 @@ mod tests {
         let mut counts = [0; 4];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 4);
+            let index = ip_to_index(*ip, 4);
             counts[index] += 1;
         });
 
@@ -141,7 +97,7 @@ mod tests {
         let mut counts = [0; 3];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 3);
+            let index = ip_to_index(*ip, 3);
             counts[index] += 1;
         });
 
@@ -167,7 +123,7 @@ mod tests {
         let mut counts = [0; 2];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 2);
+            let index = ip_to_index(*ip, 2);
             counts[index] += 1;
         });
 
@@ -191,7 +147,7 @@ mod tests {
         let mut counts = [0; 4];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 4);
+            let index = ip_to_index(*ip, 4);
             counts[index] += 1;
         });
 
@@ -219,7 +175,7 @@ mod tests {
         let mut counts = [0; 3];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 3);
+            let index = ip_to_index(*ip, 3);
             counts[index] += 1;
         });
 
@@ -245,7 +201,7 @@ mod tests {
         let mut counts = [0; 2];
 
         ips.iter().for_each(|ip| {
-            let index = hash_to_index(*ip, 2);
+            let index = ip_to_index(*ip, 2);
             counts[index] += 1;
         });
 
@@ -262,7 +218,7 @@ mod tests {
             "127.0.0.1:9999",
             true,
         )));
-        let Targets { targets } = Targets::new(&[worker_state]);
+        let targets = Targets::new(&[worker_state]);
 
         assert_eq!(targets.len(), 1);
     }
@@ -274,23 +230,19 @@ mod tests {
             "127.0.0.1:9999",
             true,
         )));
-        let IpHash {
-            targets,
-            targets_len,
-        } = IpHash::new(&[worker_state]).await;
+        let IpHash { targets } = IpHash::new(&[worker_state]).await;
 
-        assert_eq!(targets.targets.len(), 1);
-        assert_eq!(targets_len, 1);
+        assert_eq!(targets.len(), 1);
 
         worker_state.wait_until_done().await;
     }
 
     #[test]
     fn test_calculate_exponential_backoff() {
-        assert_eq!(calculate_exponential_backoff(0), BASE_BACKOFF);
-        assert_eq!(calculate_exponential_backoff(1), BASE_BACKOFF * 2);
-        assert_eq!(calculate_exponential_backoff(2), BASE_BACKOFF * 4);
-        assert_eq!(calculate_exponential_backoff(3), BASE_BACKOFF * 8);
+        assert_eq!(exponential_backoff(0, BASE_BACKOFF, None), BASE_BACKOFF);
+        assert_eq!(exponential_backoff(1, BASE_BACKOFF, None), BASE_BACKOFF * 2);
+        assert_eq!(exponential_backoff(2, BASE_BACKOFF, None), BASE_BACKOFF * 4);
+        assert_eq!(exponential_backoff(3, BASE_BACKOFF, None), BASE_BACKOFF * 8);
     }
 
     #[tokio::test]

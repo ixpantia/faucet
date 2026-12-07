@@ -66,9 +66,13 @@ app_dir = "source" # Busca ./apps/mi_app_shiny/source/app.R
 workers = 2
 
 # La estrategia de balanceo de carga para esta aplicación.
-# (Opcional, los valores por defecto dependen del tipo de aplicación: "ip-hash" para shiny/quarto-shiny, "round-robin" para plumber)
-# Posibles valores: "round-robin", "ip-hash", "cookie-hash"
+# (Opcional, los valores por defecto dependen del tipo de aplicación: "cookie-hash" para shiny/quarto-shiny, "round-robin" para plumber)
+# Posibles valores: "round-robin", "ip-hash", "cookie-hash", "rps"
 strategy = "ip-hash"
+
+# Máximo de solicitudes por segundo por worker para la estrategia "rps".
+# (Opcional, predeterminado 10)
+# max_rps = 10.0
 
 # Ruta al documento Quarto (.qmd), requerido si server_type es "quarto-shiny".
 # La ruta debe ser relativa a `workdir` o una ruta absoluta.
@@ -84,10 +88,11 @@ strategy = "ip-hash"
 *   `app_dir` (String, Opcional): Un subdirectorio dentro de `workdir` que contiene el archivo principal de la aplicación (por ejemplo, `app.R` para Shiny, `plumber.R` para Plumber). Por ejemplo, si `workdir = "./mi_coleccion_apps"` y `app_dir = "app_especifica_src"`, Faucet buscará `./mi_coleccion_apps/app_especifica_src/app.R`. Si el archivo principal está directamente en `workdir`, puedes omitir esto o usar `app_dir = "."`.
 *   `workers` (Integer, Requerido): El número de procesos worker de R a lanzar para esta ruta específica. Debe ser un entero positivo.
 *   `strategy` (String, Opcional): La estrategia de balanceo de carga para esta ruta.
-    *   Para aplicaciones `shiny` y `quarto-shiny`, generalmente se recomienda `ip-hash` y es el valor por defecto para asegurar la persistencia de la sesión.
+    *   Para aplicaciones `shiny` y `quarto-shiny`, `cookie-hash` es el valor por defecto; `ip-hash` también es una opción válida para la persistencia de la sesión.
     *   Para APIs `plumber`, `round-robin` es el valor por defecto común.
-    *   Opciones disponibles: `round-robin`, `ip-hash`, `cookie-hash`.
+    *   Opciones disponibles: `round-robin`, `ip-hash`, `cookie-hash`, `rps`.
 *   `qmd` (String, Opcional): Si `server_type` es `quarto-shiny`, este campo es requerido y debe especificar la ruta al archivo `.qmd`. Esta ruta es típicamente relativa a `workdir`.
+*   `max_rps` (Float, Opcional): Máximo de solicitudes por segundo por worker para la estrategia `rps`. Predeterminado: `10.0`.
 
 **Importante:** Cada valor de `route` en el archivo de configuración debe ser único. Rutas duplicadas harán que Faucet termine con un error al iniciarse.
 

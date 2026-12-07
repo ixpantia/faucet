@@ -7,11 +7,12 @@ Faucet le permite configurar la estrategia de balanceo de carga utilizando la op
 *   Round Robin
 *   IP Hash
 *   Cookie Hash
+*   RPS (Requests Per Second) con autoescalado
 
 ## Estrategias Predeterminadas
 
-Faucet aplica estrategias predeterminadas basadas en el tipo de aplicación if no se especifica explícitamente:
-*   **Aplicaciones Shiny y Quarto Shiny:** Predeterminan `ip-hash` para asegurar la persistencia de la sesión.
+Faucet aplica estrategias predeterminadas basadas en el tipo de aplicación si no se especifica explícitamente:
+*   **Aplicaciones Shiny y Quarto Shiny:** Predeterminan `cookie-hash` para asegurar la persistencia de la sesión.
 *   **APIs de Plumber:** Predeterminan `round-robin` ya que a menudo son sin estado.
 
 ## Características Comunes: Salud del Trabajador y Reintentos
@@ -94,6 +95,29 @@ Este mecanismo asegura que el cliente sea dirigido consistentemente al mismo tra
 *   **Fallos del Trabajador:** Similar a IP Hash, si un trabajador designado por un hash de cookie se cae, las solicitudes asociadas con ese hash de cookie serán retenidas y reintentadas contra el *mismo* trabajador, causando potencialmente retrasos a los usuarios afectados.
 *   **Solicitudes Simultáneas Iniciales:** Como se indica en el código fuente de Faucet, si un navegador envía múltiples solicitudes iniciales *simultáneas* antes de que la primera respuesta `Set-Cookie` sea procesada y devuelta por el navegador, esas solicitudes iniciales podrían brevemente acceder a diferentes trabajadores antes de establecerse en el determinado por la cookie finalmente establecida. Este es un caso límite menor para la mayoría de las aplicaciones.
 
+## 4. Autoescalado por RPS
+
+### Descripción
+
+La estrategia RPS monitorea la tasa de solicitudes de cada worker y arranca o
+detiene procesos según la carga. Los workers se inician cuando un objetivo se
+sobrecarga y se detienen tras un periodo sin solicitudes. El umbral se configura
+con `--max-rps` (predeterminado: `10` solicitudes por segundo por worker).
+
+### Casos de uso
+
+*   **Tráfico variable:** Útil para APIs que están inactivas la mayor parte del
+    tiempo pero necesitan capacidad extra durante picos.
+*   **Despliegues sensibles al costo:** Reduce el número de procesos R en
+    ejecución cuando la demanda es baja.
+
+### Contras
+
+*   **Latencia de arranque:** Iniciar un proceso R toma tiempo, por lo que la
+    primera solicitud después de detener un worker puede ser más lenta.
+*   **Menos predecible:** El número de workers en ejecución cambia en tiempo de
+    ejecución.
+
 ---
 
-Elegir la estrategia de balanceo de carga correcta en Faucet depende en gran medida de los requisitos específicos de su aplicación R, particularmente su estado (statefulness), y su entorno de despliegue (por ejemplo, independiente vs. detrás de un proxy inverso). Para aplicaciones Shiny y Quarto Shiny, generalmente se recomienda `ip-hash` (predeterminado) o `cookie-hash`. Para APIs de Plumber sin estado, `round-robin` (predeterminado) suele ser suficiente.
+Elegir la estrategia de balanceo de carga correcta en Faucet depende en gran medida de los requisitos específicos de su aplicación R, particularmente su estado (statefulness), y su entorno de despliegue (por ejemplo, independiente vs. detrás de un proxy inverso). Para aplicaciones Shiny y Quarto Shiny, generalmente se recomienda `cookie-hash` (predeterminado) o `ip-hash`. Para APIs de Plumber sin estado, `round-robin` (predeterminado) suele ser suficiente.

@@ -15,7 +15,7 @@ Welcome to faucet, a feature-rich deployment platform for Shiny Applications and
 
 - **High Performance:** faucet is designed with speed in mind, leveraging Rust's performance benefits to ensure your R applications run smoothly and efficiently.
 
-- **Load Balancing:** Choose between Round Robin, IP Hash, and Cookie Hash load balancing strategies to distribute incoming requests among multiple instances, optimizing resource utilization.
+- **Load Balancing:** Choose between Round Robin, IP Hash, Cookie Hash, and RPS-based autoscaling strategies to distribute incoming requests among multiple instances, optimizing resource utilization.
 
 - **Replicas:** Easily scale your Plumber APIs and Shiny Applications by running multiple replicas, allowing for improved performance and increased availability.
 
@@ -51,7 +51,7 @@ To start a Shiny Application, specify the directory containing the `'app.R'` fil
 faucet start --dir /path/to/shiny/app
 ```
 
-> **Note:** On Shiny applications, faucet will default to IP Hash load balancing. This is because Shiny applications require a persistent connection between the client and the server.
+> **Note:** On Shiny applications, faucet will default to Cookie Hash load balancing. This keeps each browser session on the same worker, which Shiny requires for a persistent connection.
 
 ### Customizing Your Server
 
@@ -69,7 +69,7 @@ faucet start --dir /path/to/your/app --workers 4
 
 ### Pick a Load Balancing Strategy
 
-faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber) and IP Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
+faucet supports multiple load balancing strategies. By default, faucet will use Round Robin for stateless applications (Plumber) and Cookie Hash for stateful ones (Shiny). To change the strategy, use the `--strategy` flag.
 
 ```bash
 faucet start --dir /path/to/plumber/api --strategy cookie-hash

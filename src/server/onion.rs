@@ -7,7 +7,7 @@ pub trait Service<Request>: Send + Sync {
         &self,
         req: Request,
         ip_addr: Option<IpAddr>,
-    ) -> impl std::future::Future<Output = Result<Self::Response, Self::Error>>;
+    ) -> impl std::future::Future<Output = Result<Self::Response, Self::Error>> + Send;
 }
 
 pub trait Layer<S> {
