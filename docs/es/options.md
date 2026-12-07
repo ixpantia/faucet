@@ -32,6 +32,13 @@ El valor del encabezado puede incluir un puerto, como lo envían algunos proxies
 entre corchetes; `2001:db8::1:443` es por sí misma una dirección IPv6 válida y
 se interpreta como tal.
 
+Si una petición llega sin el encabezado configurado (por ejemplo, una sonda de
+salud de la plataforma que no pasa por el proxy inverso), faucet usa la
+dirección del par TCP en lugar de rechazar la petición. Un encabezado presente
+pero que no se puede interpretar como dirección IP se responde con
+`400 Bad Request`, de modo que el cliente ve la causa en lugar de que se cierre
+la conexión.
+
 > **Nota:** Si estás ejecutando faucet detrás de un proxy inverso, asegúrate de establecer correctamente la cabecera `X-Forwarded-For` o `X-Real-IP` en la configuración de tu proxy inverso.
 
 ### Rscript (Definir un binario/ejecutable `Rscript` personalizado)

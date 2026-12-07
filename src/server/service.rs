@@ -119,7 +119,11 @@ where
             Ok(ip) => ip,
             Err(e) => {
                 log::error!(target: "faucet", "Error extracting IP, verify that proxy headers are set correctly: {e}");
-                return Err(e);
+                // Answer the request instead of returning the error. Returning
+                // it makes hyper close the connection without writing a
+                // response (curl reports `000`), so the client never learns
+                // why the request was rejected. `BadRequest` maps to a 400.
+                return Ok(e.into());
             }
         };
 
@@ -244,5 +248,54 @@ impl Service<hyper::Request<Incoming>> for ProxyService {
                 connection.send_request(req).await
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::client::load_balancing::IpExtractor;
+    use http_body_util::Empty;
+
+    /// The IP extractor runs before anything else, so for these tests the inner
+    /// service must never be reached.
+    struct UnreachableService;
+
+    impl Service<hyper::Request<Empty<bytes::Bytes>>> for UnreachableService {
+        type Response = hyper::Response<ExclusiveBody>;
+        type Error = FaucetError;
+
+        async fn call(
+            &self,
+            _: hyper::Request<Empty<bytes::Bytes>>,
+            _: Option<IpAddr>,
+        ) -> Result<Self::Response, Self::Error> {
+            panic!("the inner service must not be called when IP extraction fails");
+        }
+    }
+
+    async fn load_balancer() -> LoadBalancer {
+        LoadBalancer::new(Strategy::RoundRobin, IpExtractor::XForwardedFor, &[], None)
+            .await
+            .expect("failed to create load balancer")
+    }
+
+    #[tokio::test]
+    async fn malformed_proxy_header_gets_a_400_response() {
+        let service = AddStateService {
+            inner: UnreachableService,
+            load_balancer: load_balancer().await,
+        };
+        let req = hyper::Request::builder()
+            .header("X-Forwarded-For", "not-an-ip")
+            .body(Empty::<bytes::Bytes>::new())
+            .unwrap();
+
+        let resp = service
+            .call(req, Some("127.0.0.1".parse().unwrap()))
+            .await
+            .expect("a malformed proxy header must be answered instead of dropping the connection");
+
+        assert_eq!(resp.status(), hyper::StatusCode::BAD_REQUEST);
     }
 }

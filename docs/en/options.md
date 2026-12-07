@@ -35,6 +35,12 @@ example) send it: `203.0.113.7:51234`, `[2001:db8::1]:443` and `[2001:db8::1]`
 are all accepted. An IPv6 address with a port must be bracketed;
 `2001:db8::1:443` is itself a valid IPv6 address and is read as one.
 
+If a request arrives without the configured header (for example, a platform
+health check that bypasses the reverse proxy), faucet uses the address of the
+TCP peer instead of rejecting the request. A header that is present but cannot
+be parsed as an IP address is answered with `400 Bad Request`, so the cause is
+visible to the client instead of the connection being closed.
+
 > **Note:** If you are running faucet behind a reverse proxy, be sure to set the
 > `X-Forwarded-For` or `X-Real-IP` header correctly in your reverse proxy\'s
 > configuration.
