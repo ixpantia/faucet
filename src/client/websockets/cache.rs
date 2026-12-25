@@ -31,9 +31,10 @@ struct ConnectionInstance {
 }
 
 impl ConnectionInstance {
-    fn take(&mut self) -> ConnectionPair {
-        self.access_count += 1;
-        self.pair.take().unwrap()
+    fn take(&mut self) -> FaucetResult<ConnectionPair> {
+        self.pair.take().ok_or(FaucetError::WebSocketConnectionPurged).inspect(|_| {
+            self.access_count += 1;
+        })
     }
     fn put_back(&mut self, pair: ConnectionPair) {
         self.access_count += 1;
@@ -87,7 +88,7 @@ impl ConnectionManager {
                 let instance = inner.map.entry(session_id).or_default();
 
                 if instance.access_count % 2 == 0 {
-                    return Ok(instance.take());
+                    return instance.take();
                 }
 
                 Err(FaucetError::WebSocketConnectionInUse)
@@ -152,5 +153,27 @@ pub(super) async fn connect_or_retrieve(
             }
         }
         Some(init_pair_res) => init_pair_res,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn attempt_take_missing_pair_returns_purged() {
+        let manager = ConnectionManager::new();
+        let err = manager.attempt_take(Uuid::nil()).await.unwrap_err();
+        assert!(matches!(err, FaucetError::WebSocketConnectionPurged));
+    }
+
+    #[test]
+    fn take_without_pair_returns_purged() {
+        let mut instance = ConnectionInstance::default();
+        assert!(matches!(
+            instance.take().unwrap_err(),
+            FaucetError::WebSocketConnectionPurged
+        ));
+        assert_eq!(instance.access_count, 0);
     }
 }
